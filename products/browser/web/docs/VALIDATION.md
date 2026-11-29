@@ -27,9 +27,26 @@ JSON local: manifiesto web, configuración de cabeceras y plantilla ARM. La vali
 - Al elegir recordar, preferencias y un enlace HTTPS de prueba reaparecieron tras recarga. El formulario rechazó javascript:. Borrar datos eliminó la persistencia y la siguiente recarga mostró los valores iniciales y recuerdo desactivado. Los datos de prueba se retiraron.
 - Lectura sin voz local y dictado sin paquete instalado mostraron alternativas escritas; no se concedió micrófono ni se descargó un modelo.
 
+### Zoom nativo al 200 %
+
+El 18 de noviembre de 2026, Chromium de escritorio en Linux mostró un zoom
+nativo del 200 %. Se probaron Inicio, Guardados, Guía y Ajustes en español,
+catalán, inglés, alemán, francés y ruso. **24 de 24 combinaciones** pasaron sin
+desbordamiento horizontal del documento.
+
+Cada combinación mostró la ruta y el idioma esperados, un encabezado principal y
+los cuatro enlaces de navegación visibles. Los controles comprobados quedaron
+dentro del ancho disponible con una tolerancia de 0,5 px. Al 200 %,
+`scrollWidth` y `clientWidth` midieron 674 px CSS.
+
+Se ensayó el commit de `main` `b037b9d1b722e3b781ec28b807c73a8ffb2f1ff0`.
+Los diez archivos servidos coincidieron con `site/browser/` y
+`products/browser/web/dist/`. Las medidas y los pasos para repetir la prueba
+están en el [registro del #2019](https://github.com/Voxterrae/HUB_Optimus/issues/2019#issuecomment-6989403022).
+
 ## Límites de aceptación
 
-Pendientes: móviles físicos, micrófono/paquete local real, lectores de pantalla, participantes mayores/con discapacidad, traducciones con hablantes nativos y zoom real del navegador al200%. Los atajos del navegador de pruebas no cambiaron su escala; no se presenta la prueba a320px como sustituto de esa aceptación. Tampoco se certifica conformidad completa de accesibilidad, protección universal ni idoneidad de cada contenido externo.
+Pendientes: móviles físicos, micrófono/paquete local real, lectores de pantalla, participantes mayores/con discapacidad y traducciones con hablantes nativos. Tampoco se certifica conformidad completa de accesibilidad, protección universal ni idoneidad de cada contenido externo.
 
 No hay service worker ni garantía sin conexión. Es una aplicación web compañera con búsqueda Wikipedia, no un motor que indexe toda la web. No cambia sesiones privadas, no califica webs por ética, no ejecuta acciones de IoT y no incorpora IA generativa o voz remota.
 
