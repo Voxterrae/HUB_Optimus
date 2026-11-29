@@ -228,7 +228,8 @@ powershell -ExecutionPolicy Bypass -File tools/trace_repo.ps1
   - `workflow_dispatch`
 - Permissions: `contents: read`
 - Job:
-  - Runs Lychee against `README.md`, `CONTRIBUTING.md`, `docs/CONTRIBUTING.md`, and `docs/**/*.md`.
+  - Checks `README.md`, `CONTRIBUTING.md`, `docs/CONTRIBUTING.md`, `docs/**/*.md` and `ops/aws/operator-url-intake/*.md` with up to two concurrent requests per host.
+  - When every reported error is HTTP 502 or 503, waits 30 seconds and checks the full set once more. Other failures stop the job. The second scan must pass.
 - Writes to repo: no.
 
 ### kernel-guard.yml
