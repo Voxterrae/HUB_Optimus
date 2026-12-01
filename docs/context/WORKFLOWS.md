@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File tools/trace_repo.ps1
 - Trigger: `workflow_dispatch` only, with a required immutable 40-hex
   `candidate_sha` from this repository and a closed `test_suite` choice:
   `bootstrap-process` (default), `identity-cng`, `identity-http`, `bootstrap-peer`,
-  `security-descriptor` or `service-identity`.
+  `security-descriptor`, `service-identity` or `relative-ntfs`.
 - Permissions: `contents: read`; the reviewed checkout Action does not persist
   credentials. No named secrets, write token, upload or deployment is used.
 - One disposable GitHub-hosted `windows-2022` job (20-minute timeout):
@@ -177,6 +177,20 @@ powershell -ExecutionPolicy Bypass -File tools/trace_repo.ps1
   installed-service or virtual-account binding. Emergency Drop/process-loss
   cleanup retains runner-disposal limits; no owner-device operation, service
   isolation, loaded-image provenance, enrollment or activation follows.
+- `relative-ntfs` under #2178 selects the reviewed #2219 source
+  `8eeb5a2e6c642ce9cb195c6a04707fc4588521b8` on a disposable Windows
+  runner. The owner's manual dispatch on `main` checks out the validation
+  helpers at the workflow SHA and the source at the pinned candidate SHA.
+  The source checkout sits two levels below a fresh job directory. The
+  manifest's sixth ancestor is this directory. The profile validates the fixed
+  local NTFS location and confines both fixture directories to it. An empty,
+  identity-checked owned parent must be removed nonrecursively after the suite.
+  Exactly 15 native fixture tests and 13 pure tests must pass once, with one
+  summary, zero ignored and a successful exit. Native stdout/stderr is
+  captured. The public receipt reports reviewed names, statuses and cleanup.
+  The existing locked/offline checks and before/after source digests apply.
+  A failed cleanup fails the run and leftovers remain on the disposable VM.
+  This suite provides no containment, ABA, production MSVC or activation proof.
 - Eight internal CNG passes do not prove independent Node interoperability,
   production MSVC compatibility, TPM/biometric protection, same-user isolation
   or protected enrollment.

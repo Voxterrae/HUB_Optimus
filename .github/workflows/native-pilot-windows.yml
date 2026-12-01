@@ -19,6 +19,7 @@ on:
           - bootstrap-peer
           - security-descriptor
           - service-identity
+          - relative-ntfs
 
 permissions:
   contents: read
@@ -36,12 +37,38 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
           TEST_SUITE: ${{ inputs.test_suite }}
+          ACTOR_ID: ${{ github.actor_id }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:CANDIDATE_SHA -cnotmatch '\A[0-9a-fA-F]{40}\z') {
             throw 'candidate_sha must contain exactly 40 hexadecimal characters'
           }
-          if ($env:TEST_SUITE -cnotin @('bootstrap-process', 'identity-cng', 'identity-http', 'bootstrap-peer', 'security-descriptor', 'service-identity')) {
+          if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+            if ($env:GITHUB_REPOSITORY -cne 'Voxterrae/HUB_Optimus' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
+                $env:ACTOR_ID -cne '249308740' -or $env:TRIGGERING_ACTOR -cne 'Voxterrae' -or
+                $env:CANDIDATE_SHA -cne '8eeb5a2e6c642ce9cb195c6a04707fc4588521b8') {
+              throw 'Relative NTFS requires the reviewed source and owner dispatch on main'
+            }
+            # Fresh directory directly below this hosted job's workspace. Move refuses
+            # to adopt an existing destination, even if an earlier attempt left one.
+            try {
+              $workspace = Get-Item -LiteralPath $env:GITHUB_WORKSPACE -Force -ErrorAction Stop
+              if (-not $workspace.PSIsContainer -or ($workspace.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Workspace unavailable'
+              }
+              $suffix = [Guid]::NewGuid().ToString('N')
+              $runName = "relative-run-$suffix"
+              $staging = Join-Path $workspace.FullName "relative-new-$suffix"
+              $null = New-Item -ItemType Directory -Path $staging -ErrorAction Stop
+              $privateRoot = Join-Path $workspace.FullName $runName
+              Write-Output "::add-mask::$privateRoot"
+              Write-Output ("::add-mask::" + $privateRoot.Replace('\', '/'))
+              [IO.Directory]::Move($staging, $privateRoot)
+              "run_name=$runName" >> $env:GITHUB_OUTPUT
+              "checkout_path=$runName/checkouts/source" >> $env:GITHUB_OUTPUT
+            } catch { throw 'Relative NTFS workspace preparation failed' }
+          } elseif ($env:TEST_SUITE -cnotin @('bootstrap-process', 'identity-cng', 'identity-http', 'bootstrap-peer', 'security-descriptor', 'service-identity')) {
             throw 'test_suite must be bootstrap-process, identity-cng, identity-http, bootstrap-peer, security-descriptor or service-identity'
           }
           "sha=$($env:CANDIDATE_SHA.ToLowerInvariant())" >> $env:GITHUB_OUTPUT
@@ -52,11 +79,22 @@ jobs:
           git config --global core.eol lf
           if ($LASTEXITCODE -ne 0) { throw 'Cannot enforce runner LF checkout bytes' }
 
+      - name: Checkout the reviewed relative NTFS harness
+        if: ${{ inputs.test_suite == 'relative-ntfs' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: relative-profile-control
+          sparse-checkout: tools/ci
+          persist-credentials: false
+          fetch-depth: 1
+
       - name: Checkout exact candidate without persisted credentials
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.candidate.outputs.sha }}
+          path: ${{ steps.candidate.outputs.checkout_path }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -66,11 +104,27 @@ jobs:
         env:
           CANDIDATE_SHA: ${{ steps.candidate.outputs.sha }}
           TEST_SUITE: ${{ steps.candidate.outputs.suite }}
+          RELATIVE_RUN_NAME: ${{ steps.candidate.outputs.run_name }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $false
           $pilot = 'products/device-bridge/windows/native-pilot'
-          $manifest = Join-Path $env:GITHUB_WORKSPACE "$pilot/Cargo.toml"
+          $checkoutRoot = $env:GITHUB_WORKSPACE
+          if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+            if ($env:RELATIVE_RUN_NAME -cnotmatch '\Arelative-run-[0-9a-f]{32}\z') { throw 'Invalid owned-run name' }
+            $relativeRunRoot = Join-Path $env:GITHUB_WORKSPACE $env:RELATIVE_RUN_NAME
+            $checkoutRoot = [IO.Path]::Combine($relativeRunRoot, 'checkouts', 'source')
+            $control = Join-Path $env:GITHUB_WORKSPACE 'relative-profile-control'
+            $controlHead = git -C $control rev-parse HEAD
+            if ($LASTEXITCODE -ne 0 -or $controlHead -cne $env:WORKFLOW_SHA) { throw 'Wrong workflow checkout' }
+            try {
+              . (Join-Path $control 'tools/ci/RelativeNtfsProfile.ps1')
+              . (Join-Path $control 'tools/ci/RelativeNtfsFixture.ps1')
+            } catch { throw 'Relative NTFS workflow harness unavailable' }
+            $env:HUB_RELAY_RELATIVE_NTFS_FIXTURE_PARENT = $null
+          }
+          $manifest = Join-Path $checkoutRoot "$pilot/Cargo.toml"
           $toolchain = '1.99.0-x86_64-pc-windows-gnu'
           $target = 'x86_64-pc-windows-gnu'
           $phase = 'checkout and source binding'
@@ -193,6 +247,44 @@ jobs:
                 'security_descriptor::tests::parser_duplicate_and_inherited_grants_are_denied'
               )
             }
+            'relative-ntfs' {
+              $filter = 'relative_ntfs::tests::'
+              $expectedCount = 28
+              $requiredInputs += @('src/relative_ntfs.rs', 'src/relative_ntfs/tests.rs')
+              $nativeNames = @(
+                'relative_ntfs::tests::native_own_child_metadata',
+                'relative_ntfs::tests::native_directory_and_separately_stepped_child',
+                'relative_ntfs::tests::native_missing_leaf_preserves_status',
+                'relative_ntfs::tests::native_wrong_expected_child_denies_identity',
+                'relative_ntfs::tests::native_leaf_junction_is_not_followed',
+                'relative_ntfs::tests::native_stepped_directory_rechecks_ancestor_tag',
+                'relative_ntfs::tests::native_regular_hardlink_is_rejected',
+                'relative_ntfs::tests::native_persistent_parent_conversion_same_id',
+                'relative_ntfs::tests::native_deterministic_precheck_open_name_replacement',
+                'relative_ntfs::tests::native_bounded_concurrent_file_name_replacement',
+                'relative_ntfs::tests::native_parent_rename_replacement_retains_original',
+                'relative_ntfs::tests::native_noninheritability_and_exact_rights',
+                'relative_ntfs::tests::native_input_cannot_upgrade_rights',
+                'relative_ntfs::tests::native_wrong_kind_denies_after_open',
+                'relative_ntfs::tests::native_impersonation_denied_without_clearing'
+              )
+              $pureNames = @(
+                'relative_ntfs::tests::names_accept_internal_bounds',
+                'relative_ntfs::tests::names_reject_dos_aliases',
+                'relative_ntfs::tests::names_reject_malformed_and_unbounded',
+                'relative_ntfs::tests::metadata_type_and_all_tags_deny',
+                'relative_ntfs::tests::metadata_links_volume_pending_and_sizes',
+                'relative_ntfs::tests::completion_only_exact_completed_open_passes',
+                'relative_ntfs::tests::completion_pending_and_contradictory_unwritten_are_fatal',
+                'relative_ntfs::tests::terminal_error_with_unwritten_iosb_is_not_pending',
+                'relative_ntfs::tests::native_buffer_bounds',
+                'relative_ntfs::tests::all_secondary_failures_are_preserved',
+                'relative_ntfs::tests::known_mismatch_retains_secondary_drift_diagnostic_once',
+                'relative_ntfs::tests::fixture_cleanup_preserves_query_then_close_failures',
+                'relative_ntfs::tests::name_race_refusal_preserves_unknown_identities_and_cleanup_failures'
+              )
+              $expectedNames = $nativeNames + $pureNames
+            }
             default { throw 'Unvalidated test suite' }
           }
 
@@ -248,10 +340,10 @@ jobs:
           }
 
           function Get-SourceSnapshot {
-            $dirty = @(git -C $env:GITHUB_WORKSPACE status --porcelain --untracked-files=all -- $pilot)
+            $dirty = @(git -C $checkoutRoot status --porcelain --untracked-files=all -- $pilot)
             if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect candidate source status' }
             if ($dirty.Count -ne 0) { throw 'Native pilot source is not clean' }
-            $tree = @(git -C $env:GITHUB_WORKSPACE ls-tree -r HEAD -- $pilot)
+            $tree = @(git -C $checkoutRoot ls-tree -r HEAD -- $pilot)
             if ($LASTEXITCODE -ne 0) { throw 'Cannot bind source to the candidate Git tree' }
             $paths = @()
             $expectedBlobs = @()
@@ -265,7 +357,7 @@ jobs:
             foreach ($required in $requiredInputs) {
               if ("$pilot/$required" -cnotin $paths) { throw "Missing tracked input: $required" }
             }
-            $actualBlobs = @(git -C $env:GITHUB_WORKSPACE hash-object --no-filters -- @paths)
+            $actualBlobs = @(git -C $checkoutRoot hash-object --no-filters -- @paths)
             if ($LASTEXITCODE -ne 0) { throw 'Cannot hash raw candidate source bytes' }
             if (($actualBlobs -join "`n") -cne ($expectedBlobs -join "`n")) {
               for ($i = 0; $i -lt $paths.Count; $i++) {
@@ -277,23 +369,28 @@ jobs:
             }
             $snapshot = [ordered]@{}
             foreach ($path in $paths) {
-              $snapshot[$path] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $path)).Hash.ToLowerInvariant()
+              $snapshot[$path] = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $checkoutRoot $path)).Hash.ToLowerInvariant()
             }
             return $snapshot
+          }
+
+          function Get-RelativeSourceSnapshot {
+            try { Get-SourceSnapshot 2>$null 6>$null }
+            catch { throw 'Relative NTFS candidate tree or source integrity check failed' }
           }
 
           try {
             if ($env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') {
               throw 'This validation requires native Windows X64'
             }
-            $head = git -C $env:GITHUB_WORKSPACE rev-parse HEAD
+            $head = git -C $checkoutRoot rev-parse HEAD
             if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve checkout HEAD' }
             if ($head -cne $env:CANDIDATE_SHA) { throw 'Checkout HEAD differs from candidate_sha' }
             "## Native Windows candidate validation`n" >> $env:GITHUB_STEP_SUMMARY
             "Candidate: $head; workflow source: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
             "Selected suite: $env:TEST_SUITE; inventory: $expectedCount; required passes: $expectedPassCount; expected helper ignores: $expectedIgnoredCount" >> $env:GITHUB_STEP_SUMMARY
             "Runner: $env:RUNNER_OS/$env:RUNNER_ARCH; image: $env:ImageOS/$env:ImageVersion; OS: $([Environment]::OSVersion.Version); PowerShell: $($PSVersionTable.PSVersion)" >> $env:GITHUB_STEP_SUMMARY
-            $before = Get-SourceSnapshot
+            $before = if ($env:TEST_SUITE -ceq 'relative-ntfs') { Get-RelativeSourceSnapshot } else { Get-SourceSnapshot }
             "`n### Candidate inputs (SHA-256)" >> $env:GITHUB_STEP_SUMMARY
             foreach ($path in $before.Keys) {
               "$path : $($before[$path])" >> $env:GITHUB_STEP_SUMMARY
@@ -348,7 +445,10 @@ jobs:
             $completed += $phase
 
             $phase = 'locked dependency fetch'
-            & $rustup run $toolchain cargo fetch --locked --target $target --manifest-path $manifest
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              try { $null = & $rustup run $toolchain cargo fetch --locked --target $target --manifest-path $manifest 2>&1 }
+              catch { throw 'Relative NTFS fetch invocation failed' }
+            } else { & $rustup run $toolchain cargo fetch --locked --target $target --manifest-path $manifest }
             if ($LASTEXITCODE -ne 0) { throw 'Locked dependency fetch failed' }
             $env:CARGO_NET_OFFLINE = 'true'
             $completed += $phase
@@ -359,6 +459,7 @@ jobs:
               $listing = @(& $rustup run $toolchain cargo test --locked --offline --target $target --manifest-path $manifest --lib $filter -- --list 2>&1)
               $inventoryExit = $LASTEXITCODE
             } catch {
+              if ($env:TEST_SUITE -ceq 'relative-ntfs') { throw 'Relative NTFS inventory invocation failed' }
               if ($env:TEST_SUITE -ceq 'service-identity') { throw 'SCM test inventory invocation failed' }
               throw
             } finally {
@@ -388,6 +489,9 @@ jobs:
             $phase = "$expectedCount-test execution ($env:TEST_SUITE)"
             # Failed tests can print captured vectors or resource IDs: keep raw native output private.
             if ($env:TEST_SUITE -ceq 'identity-http') { Assert-HttpAlreadyRunning 'before execution' }
+            $relativeReceipt = $null
+            $relativeCleanupSucceeded = $false
+            $relativeInvocationFailed = $false
             $descriptorParent = $null
             $descriptorInvocationFailed = $false
             $descriptorCleanupFailed = $false
@@ -398,6 +502,10 @@ jobs:
               $descriptorParent = New-DescriptorFixtureParent
               $env:HUB_RELAY_NTFS_FIXTURE_PARENT = $descriptorParent
             }
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              $relativeReceipt = New-RelativeNtfsFixture -RunRoot $relativeRunRoot -SourceRoot $checkoutRoot
+              $env:HUB_RELAY_RELATIVE_NTFS_FIXTURE_PARENT = $relativeReceipt.ParentPath
+            }
             try {
               if ($env:TEST_SUITE -ceq 'security-descriptor') {
                 $results = @(& $rustup run $toolchain cargo test --locked --offline --target $target --manifest-path $manifest --lib $filter -- --test-threads=1 --show-output 2>&1)
@@ -407,10 +515,18 @@ jobs:
               $testExit = $LASTEXITCODE
             } catch {
               if ($env:TEST_SUITE -ceq 'service-identity') { throw 'SCM test execution invocation failed' }
-              if ($env:TEST_SUITE -cne 'security-descriptor') { throw }
-              $descriptorInvocationFailed = $true
+              if ($env:TEST_SUITE -ceq 'relative-ntfs') { $relativeInvocationFailed = $true }
+              elseif ($env:TEST_SUITE -ceq 'security-descriptor') { $descriptorInvocationFailed = $true }
+              else { throw }
             } finally {
               if ($env:TEST_SUITE -ceq 'identity-http') { Assert-HttpAlreadyRunning 'after execution' }
+              if ($null -ne $relativeReceipt) {
+                $env:HUB_RELAY_RELATIVE_NTFS_FIXTURE_PARENT = $null
+                try {
+                  Remove-RelativeNtfsFixture -Receipt $relativeReceipt
+                  $relativeCleanupSucceeded = $true
+                } catch { $relativeCleanupSucceeded = $false }
+              }
               if ($null -ne $descriptorParent) {
                 try { Remove-DescriptorFixtureParent $descriptorParent }
                 catch { $descriptorCleanupFailed = $true }
@@ -423,6 +539,10 @@ jobs:
                 throw 'Descriptor execution or owned-parent cleanup failed'
               }
               Write-Output 'Descriptor owned parent: empty and removed'
+            }
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              $exitReceipt = if ($null -eq $testExit) { -1 } else { $testExit }
+              Write-Output "Relative NTFS harness exit: $exitReceipt; invocation failed: $relativeInvocationFailed; cleanup succeeded: $relativeCleanupSucceeded"
             }
             if ($env:TEST_SUITE -ceq 'bootstrap-process') { $results | Write-Output }
             $observed = @($results | ForEach-Object {
@@ -448,11 +568,15 @@ jobs:
               $resultLabel = if ($env:TEST_SUITE -ceq 'identity-http') { 'Native' }
                 elseif ($env:TEST_SUITE -ceq 'bootstrap-peer') { 'Peer' }
                 elseif ($env:TEST_SUITE -ceq 'security-descriptor') { 'Descriptor' }
+                elseif ($env:TEST_SUITE -ceq 'relative-ntfs') { 'Relative NTFS' }
                 elseif ($env:TEST_SUITE -ceq 'service-identity') { 'SCM' } else { 'CNG' }
               Write-Output "$resultLabel exit: $testExit; recognized passes: $($passed.Count)/$expectedPassCount"
               if ($env:TEST_SUITE -cin @('bootstrap-peer', 'service-identity')) {
                 Write-Output "$resultLabel helper ignores: $($ignored.Count)/$expectedIgnoredCount (not passing security tests)"
               }
+            }
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              Confirm-RelativeNtfsResults -Expected $expectedNames -Listing $listing -Results @($results) -TestExit $exitReceipt -CleanupSucceeded $relativeCleanupSucceeded
             }
             if ($testExit -ne 0) { throw "Selected test execution failed (exit $testExit)" }
             $summaries = @($results | Where-Object { "$_" -cmatch '\Atest result:' })
@@ -473,19 +597,25 @@ jobs:
             $completed += $phase
 
             $phase = 'offline Clippy all targets, warnings denied'
-            & $rustup run $toolchain cargo clippy --locked --offline --target $target --manifest-path $manifest --all-targets -- -D warnings
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              try { $null = & $rustup run $toolchain cargo clippy --locked --offline --target $target --manifest-path $manifest --all-targets -- -D warnings 2>&1 }
+              catch { throw 'Relative NTFS Clippy invocation failed' }
+            } else { & $rustup run $toolchain cargo clippy --locked --offline --target $target --manifest-path $manifest --all-targets -- -D warnings }
             if ($LASTEXITCODE -ne 0) { throw 'Clippy failed' }
             $completed += $phase
 
             $phase = 'rustfmt check, edition 2024'
-            & $rustup run $toolchain rustfmt --check --edition 2024 (Join-Path $env:GITHUB_WORKSPACE "$pilot/src/lib.rs")
+            if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+              try { $null = & $rustup run $toolchain rustfmt --check --edition 2024 (Join-Path $checkoutRoot "$pilot/src/lib.rs") 2>&1 }
+              catch { throw 'Relative NTFS format invocation failed' }
+            } else { & $rustup run $toolchain rustfmt --check --edition 2024 (Join-Path $checkoutRoot "$pilot/src/lib.rs") }
             if ($LASTEXITCODE -ne 0) { throw 'rustfmt check failed; publish a separate reviewed source correction' }
             $completed += $phase
             $certified = $true
           } finally {
             try {
               if ($null -ne $before) {
-                $after = Get-SourceSnapshot
+                $after = if ($env:TEST_SUITE -ceq 'relative-ntfs') { Get-RelativeSourceSnapshot } else { Get-SourceSnapshot }
                 if (($before | ConvertTo-Json -Compress) -cne ($after | ConvertTo-Json -Compress)) {
                   throw 'Source or Cargo.lock SHA-256 changed during validation'
                 }
@@ -517,7 +647,9 @@ jobs:
             'NOT PASS: failed, skipped, cancelled, neutral or incomplete validation is not success.' >> $env:GITHUB_STEP_SUMMARY
             throw 'Native candidate validation is not PASS'
           }
-          if ($env:TEST_SUITE -ceq 'bootstrap-peer') {
+          if ($env:TEST_SUITE -ceq 'relative-ntfs') {
+            'PASS: exact reviewed source, 15 native and 13 pure passes, zero ignored or failed, owned fixture parent removed, and unchanged inputs.' >> $env:GITHUB_STEP_SUMMARY
+          } elseif ($env:TEST_SUITE -ceq 'bootstrap-peer') {
             'PASS: exact candidate, GNU tools, locked offline checks, 19 peer tests passed and only the child helper ignored; unchanged inputs.' >> $env:GITHUB_STEP_SUMMARY
           } elseif ($env:TEST_SUITE -ceq 'service-identity') {
             'PASS: exact candidate, GNU tools, locked offline checks, 13 SCM tests passed and only the owned child helper ignored; unchanged inputs. No installed-service positive or activation is established.' >> $env:GITHUB_STEP_SUMMARY

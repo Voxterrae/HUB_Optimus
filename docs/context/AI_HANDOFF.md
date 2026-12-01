@@ -880,3 +880,13 @@ integration; historical local39/39 is not current CI or live-provider evidence.
 The source remains an explicitly started loopback library with synthetic test
 providers: no live Brave key/request, paid service, production host, Windows
 wiring or runtime activation. #2108 remains open; #2062 remains unchanged.
+
+## Hosted relative NTFS fixture validation (#2178)
+
+The manual Windows workflow adds a closed profile for the reviewed #2219
+source. It binds the candidate and workflow SHAs separately, tests 15 native
+fixtures and 13 pure cases, and requires the empty owned fixture parent to be
+removed and source/lock digests to match after execution. Record the first
+successful owner-dispatched run on the integrated workflow before accepting
+the source. #2010, #2178 and #2219 remain open pending their respective
+acceptance. See [the workflow contract](WORKFLOWS.md#native-pilot-windowsyml).
