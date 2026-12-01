@@ -29,7 +29,7 @@ MIN_PYTHON = (3, 11)
 SUPPORTED_PACKAGE_RANGES = {
     "jsonschema": ((4, 26, 0), (5, 0, 0)),
     "pytest": ((9, 2, 0), (10, 0, 0)),
-    "PyYAML": ((6, 0, 3), (7, 0, 0)),
+    "PyYAML": ((6, 0, 4), (7, 0, 0)),
 }
 PINNED_PACKAGE_VERSIONS = {"markdown-it-py": "4.3.0", "mdurl": "0.1.2"}
 PACKAGE_IMPORT_NAMES = {
