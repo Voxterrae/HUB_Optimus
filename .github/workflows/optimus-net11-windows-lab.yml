@@ -1,0 +1,247 @@
+# REVIEW ONLY — proposed independent protected-main workflow, not installed or run.
+# Related to #2229; source candidate #2232 is NOT integrated by this workflow.
+name: Optimus .NET 11 isolated Windows lab
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Confirm the exact reviewed candidate SHA
+        type: string
+        required: true
+        default: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
+      gui:
+        description: Attempt packaged GUI acceptance on the disposable desktop
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: optimus-net11-windows-lab
+  cancel-in-progress: false
+jobs:
+  windows-net11-lab:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' &&
+          github.repository == 'Voxterrae/HUB_Optimus' &&
+          github.repository_id == '1115264109' &&
+          github.event.repository.private == false &&
+          github.ref == 'refs/heads/main' &&
+          github.actor_id == '249308740' &&
+          github.triggering_actor == 'Voxterrae' }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      OPTIMUS_SOURCE_COMMIT: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
+      OPTIMUS_SOURCE_TREE: '501893bf646ae726ab394e482022622aafd72213'
+      OPTIMUS_REQUESTED_SOURCE: ${{ inputs.source_commit }}
+      OPTIMUS_WORKFLOW_COMMIT: ${{ github.workflow_sha }}
+      OPTIMUS_GUI_REQUESTED: ${{ inputs.gui }}
+      OPTIMUS_SDK_VERSION: '11.0.100'
+      OPTIMUS_SDK_SHA512: '5cdd9122c84873f090038548ebe8a4786e5c50a6b1b9792ca2c6dab82fd74a0d7f1d6cdf59e7dcd25e4903dd44f37af5d7ed73ecd3bca4d0cce948b5572452c3'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE: 'true'
+      DOTNET_CLI_USE_MSBUILD_SERVER: 'false'
+      MSBUILDDISABLENODEREUSE: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Validate exact source request
+        working-directory: ${{ runner.temp }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:OPTIMUS_REQUESTED_SOURCE -cnotmatch '\A[0-9a-f]{40}\z' -or
+              $env:OPTIMUS_REQUESTED_SOURCE -cne $env:OPTIMUS_SOURCE_COMMIT) {
+            throw 'Only the reviewed exact product candidate is permitted.'
+          }
+          if ($env:RUNNER_OS -cne 'Windows' -or $env:RUNNER_ARCH -cne 'X64') {
+            throw 'Native Windows x64 required.'
+          }
+      - name: Checkout the immutable candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify source and disposable VM preflight
+        id: source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = & git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:OPTIMUS_SOURCE_COMMIT) { throw 'HEAD mismatch.' }
+          $tree = & git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0 -or $tree -cne $env:OPTIMUS_SOURCE_TREE) { throw 'Tree mismatch.' }
+          $dirty = @(& git status --porcelain --untracked-files=all)
+          if ($LASTEXITCODE -ne 0 -or $dirty.Count -ne 0) { throw 'Source is not clean.' }
+          $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($env:RUNNER_TEMP))
+          if ($drive.AvailableFreeSpace -lt 6GB) { throw 'Insufficient free space on the disposable runner.' }
+          if (Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Optimus')) {
+            throw 'Existing Optimus profile: disposable-profile preflight refused.'
+          }
+          $python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+          & $python --version
+          if ($LASTEXITCODE -ne 0) { throw 'Python unavailable.' }
+          "OPTIMUS_PYTHON=$python" >> $env:GITHUB_ENV
+          [ordered]@{
+            sourceCommit = $head; sourceTree = $tree; workflowCommit = $env:OPTIMUS_WORKFLOW_COMMIT
+            runId = $env:GITHUB_RUN_ID; runAttempt = $env:GITHUB_RUN_ATTEMPT
+            os = [Environment]::OSVersion.VersionString; architecture = $env:RUNNER_ARCH
+            imageOS = $env:ImageOS; imageVersion = $env:ImageVersion
+            freeBytes = $drive.AvailableFreeSpace; interactive = [Environment]::UserInteractive
+            guiRequested = $env:OPTIMUS_GUI_REQUESTED
+          } | ConvertTo-Json | Set-Content -LiteralPath "$env:RUNNER_TEMP/net11-toolchain.json" -Encoding utf8
+      - name: Acquire and verify the fixed official Windows SDK
+        id: sdk
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'optimus-net11-sdk'
+          $zip = Join-Path $env:RUNNER_TEMP 'optimus-net11-sdk.zip'
+          $state = Join-Path $env:RUNNER_TEMP 'optimus-net11-state'
+          if ((Test-Path $root) -or (Test-Path $zip) -or (Test-Path $state)) { throw 'Existing lab state refused.' }
+          $dep = Get-Content -LiteralPath 'products/browser/search/ci/net11/DEPENDENCIES.json' -Raw | ConvertFrom-Json
+          $entry = @($dep.official_files | Where-Object { $_.component -ceq 'sdk' -and $_.version -ceq '11.0.100' -and $_.rid -ceq 'win-x64' })
+          $url = 'https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-x64.zip'
+          if ($entry.Count -ne 1 -or $entry[0].url -cne $url -or $entry[0].hash -cne $env:OPTIMUS_SDK_SHA512) { throw 'SDK provenance mismatch.' }
+          & curl.exe --fail --show-error --silent --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 240 $url --output $zip
+          if ($LASTEXITCODE -ne 0) { throw 'SDK download failed.' }
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA512).Hash.ToLowerInvariant()
+          if ($hash -cne $env:OPTIMUS_SDK_SHA512) { throw 'SDK archive hash mismatch.' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          $dotnet = Join-Path $root 'dotnet.exe'
+          if (!(Test-Path -LiteralPath $dotnet -PathType Leaf)) { throw 'SDK muxer missing.' }
+          $null = New-Item -ItemType Directory -Path $state
+          foreach ($dir in @('home','packages','http-cache')) { $null = New-Item -ItemType Directory -Path (Join-Path $state $dir) }
+          $nuget = Join-Path $state 'NuGet.Config'
+          '<configuration><packageSources><clear/><add key="nuget.org" value="https://api.nuget.org/v3/index.json"/></packageSources><fallbackPackageFolders><clear/></fallbackPackageFolders></configuration>' | Set-Content -LiteralPath $nuget -Encoding utf8
+          @(
+            "OPTIMUS_DOTNET=$dotnet", "DOTNET_ROOT=$root", "DOTNET_CLI_HOME=$state/home",
+            "NUGET_PACKAGES=$state/packages", "NUGET_HTTP_CACHE_PATH=$state/http-cache",
+            "RestoreConfigFile=$nuget", 'RestoreSources=https://api.nuget.org/v3/index.json',
+            'RestoreIgnoreFailedSources=false', "SourceRevisionId=$env:OPTIMUS_SOURCE_COMMIT"
+          ) >> $env:GITHUB_ENV
+          $env:DOTNET_ROOT = $root
+          $env:DOTNET_CLI_HOME = Join-Path $state 'home'
+          Push-Location 'products/browser/search/ci/net11'
+          try {
+            $version = & $dotnet --version
+            if ($LASTEXITCODE -ne 0 -or $version -cne '11.0.100') { throw 'Wrong effective SDK.' }
+          } finally { Pop-Location }
+          [ordered]@{ sdk = $version; archiveSha512 = $hash; source = $url; archiveVerified = $true } |
+            ConvertTo-Json | Set-Content -LiteralPath "$env:RUNNER_TEMP/net11-sdk.json" -Encoding utf8
+      - name: Run unmodified Build-Optimus with explicit net11
+        id: build
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./products/browser/windows/scripts/Build-Optimus.ps1 -Dotnet $env:OPTIMUS_DOTNET -Python $env:OPTIMUS_PYTHON -RuntimeProfile net11
+          if (!$? -or $LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          if (!(Test-Path -LiteralPath 'products/browser/windows/artifacts/win-x64-net11/BUILD-SHA256SUMS.txt' -PathType Leaf)) { throw 'Publication manifest missing.' }
+      - name: Run unmodified Verify-Optimus with explicit net11
+        id: verify
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & ./products/browser/windows/scripts/Verify-Optimus.ps1 -Dotnet $env:OPTIMUS_DOTNET -Python $env:OPTIMUS_PYTHON -RuntimeProfile net11
+          if (!$? -or $LASTEXITCODE -ne 0) { throw 'Verify failed.' }
+          $publication = (Resolve-Path 'products/browser/windows/artifacts/win-x64-net11').Path
+          "OPTIMUS_PUBLICATION=$publication" >> $env:GITHUB_ENV
+          $manifest = Join-Path $publication 'BUILD-SHA256SUMS.txt'
+          [ordered]@{ profile = 'net11'; manifestSha256 = (Get-FileHash $manifest -Algorithm SHA256).Hash.ToLowerInvariant(); manifestEntries = @(Get-Content $manifest).Count } |
+            ConvertTo-Json | Set-Content -LiteralPath "$env:RUNNER_TEMP/net11-publication.json" -Encoding utf8
+      - name: Execute the packaged native Search host diagnostic
+        id: service
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -File products/browser/windows/scripts/Test-OptimusWindows.ps1 -Publication $env:OPTIMUS_PUBLICATION -EvidenceDirectory "$env:RUNNER_TEMP/net11-service" -SourceCommit $env:OPTIMUS_SOURCE_COMMIT
+          if ($LASTEXITCODE -ne 0) { throw 'Native service diagnostic failed or blocked.' }
+      - name: Execute native WPF Theme.Tests
+        id: theme
+        if: ${{ always() && steps.verify.outcome == 'success' && steps.service.outcome == 'success' }}
+        timeout-minutes: 4
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $project = (Resolve-Path 'products/browser/windows/tests/Optimus.Theme.Tests/Optimus.Theme.Tests.csproj').Path
+          Push-Location 'products/browser/search/ci/net11'
+          try {
+            & $env:OPTIMUS_DOTNET run --project $project -c Release -p:OptimusUseNet11=true
+            if ($LASTEXITCODE -ne 0) { throw 'Theme.Tests failed or interactive desktop was blocked.' }
+          } finally { Pop-Location }
+      - name: Execute packaged GUI acceptance when requested
+        id: gui
+        if: ${{ always() && inputs.gui && steps.verify.outcome == 'success' && steps.service.outcome == 'success' }}
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -File products/browser/windows/scripts/Test-OptimusWindows.ps1 -Publication $env:OPTIMUS_PUBLICATION -EvidenceDirectory "$env:RUNNER_TEMP/net11-gui" -SourceCommit $env:OPTIMUS_SOURCE_COMMIT -Gui
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged GUI diagnostic failed or blocked.' }
+      - name: Check unchanged full-source collection guard separately
+        id: source_guard
+        if: ${{ always() && steps.source.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          @'
+          import json, os, pathlib, sys
+          root = pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          sys.path.insert(0, str(root/'products/browser/windows/tools/release'))
+          import package_optimus as p
+          results = []
+          for name, folder in [('Windows', 'windows'), ('Search', 'search')]:
+              files = {}
+              try:
+                  p.collect_source(files, root/'products/browser'/folder, 'Source/'+name+'/')
+                  results.append(dict(scope=name, state='PASS', files=len(files)))
+              except p.PackagingError as e:
+                  results.append(dict(scope=name, state='BLOCKED', reason=str(e)))
+          receipt = dict(scope='source collection only; no distribution ZIP', results=results)
+          (pathlib.Path(os.environ['RUNNER_TEMP'])/'net11-source-guard.json').write_text(json.dumps(receipt), encoding='utf-8')
+          print(json.dumps(receipt))
+          sys.exit(0 if all(x['state']=='PASS' for x in results) else 1)
+          '@ | & $env:OPTIMUS_PYTHON -B -
+          if ($LASTEXITCODE -ne 0) { throw 'Full-source collection is blocked; do not deploy.' }
+      - name: Check tracked source remains unchanged
+        id: integrity
+        if: ${{ always() && steps.source.outcome == 'success' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = & git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:OPTIMUS_SOURCE_COMMIT) { throw 'HEAD changed.' }
+          $tree = & git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0 -or $tree -cne $env:OPTIMUS_SOURCE_TREE) { throw 'Tree changed.' }
+          $dirty = @(& git status --porcelain --untracked-files=no)
+          if ($LASTEXITCODE -ne 0 -or $dirty.Count -ne 0) { throw 'Tracked source changed.' }
+      - name: Retain separate acceptance evidence in the run summary
+        if: ${{ always() }}
+        working-directory: ${{ runner.temp }}
+        env:
+          SOURCE_OUTCOME: ${{ steps.source.outcome }}
+          SDK_OUTCOME: ${{ steps.sdk.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          SERVICE_OUTCOME: ${{ steps.service.outcome }}
+          THEME_OUTCOME: ${{ steps.theme.outcome }}
+          GUI_OUTCOME: ${{ steps.gui.outcome }}
+          SOURCE_GUARD_OUTCOME: ${{ steps.source_guard.outcome }}
+          INTEGRITY_OUTCOME: ${{ steps.integrity.outcome }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $summary = @(
+            '# Isolated .NET 11 Windows lab',
+            "Source: $env:OPTIMUS_SOURCE_COMMIT; tree: $env:OPTIMUS_SOURCE_TREE",
+            "Workflow: $env:OPTIMUS_WORKFLOW_COMMIT; run: $env:GITHUB_RUN_ID; attempt: $env:GITHUB_RUN_ATTEMPT",
+            "Source $env:SOURCE_OUTCOME; SDK $env:SDK_OUTCOME; Build $env:BUILD_OUTCOME; Verify $env:VERIFY_OUTCOME",
+            "Native service $env:SERVICE_OUTCOME; Theme.Tests $env:THEME_OUTCOME; GUI $env:GUI_OUTCOME",
+            "Source collection $env:SOURCE_GUARD_OUTCOME; tracked integrity $env:INTEGRITY_OUTCOME",
+            'Disposable Windows Server VM; network access for official SDK and NuGet provisioning, not a certified offline Windows sandbox.',
+            'Skipped/blocked/failed/missing steps are NOT PASS.',
+            'No distribution ZIP, registry push, artifact upload, cache, persistent deployment, or product integration.',
+            'Physical Windows 10/11, accessibility, and real provider acceptance remain separate.'
+          )
+          foreach ($relative in @('net11-toolchain.json','net11-sdk.json','net11-publication.json','net11-service/metadata.json','net11-service/result.json','net11-gui/metadata.json','net11-gui/result.json','net11-gui/image.json','net11-source-guard.json')) {
+            $summary += "## $relative"
+            $file = Join-Path $env:RUNNER_TEMP $relative
+            if (Test-Path -LiteralPath $file -PathType Leaf) {
+              if ((Get-Item -LiteralPath $file).Length -gt 65536) { throw 'Report too large.' }
+              $json = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json | ConvertTo-Json -Depth 12
+              $summary += @('```json',$json,'```')
+            } else { $summary += 'UNRUN / unavailable' }
+          }
+          $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
