@@ -10,7 +10,7 @@ From this directory, select the exact SDK in the parent Search global.json.
 
 ```sh
 dotnet build LocalIndexBridge.csproj -c Release -m:1
-python3 -m unittest -v test_bridge
+python3 -m unittest -v bridge_checks
 printf '%s' 'Optimus Search' | dotnet bin/Release/net10.0/LocalIndexBridge.dll
 ```
 
@@ -27,6 +27,12 @@ The adapter owns only the host it starts on the contracted loopback port
 stopped. Normal shutdown disposes the host and removes its temporary
 profile before returning. Forced process termination, power loss and a
 compromised same-user process are not covered by this claim.
+
+The process suite is explicit rather than part of repository-wide Python
+pytest discovery: it requires the compiled .NET adapter. The isolated
+Search CI job restores from its empty local NuGet source, builds Release
+with the pinned SDK and runs all six checks. Missing build output fails
+the dedicated suite; there is no conditional skip.
 
 Tests exercise real authenticated results, an empty result, invalid input,
 a foreign listening socket and sequential lifecycle. The laboratory is

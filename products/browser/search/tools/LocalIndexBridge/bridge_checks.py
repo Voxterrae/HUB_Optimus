@@ -23,6 +23,11 @@ def invoke(query):
 
 
 class BridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not DLL.is_file():
+            raise RuntimeError("Build LocalIndexBridge with the reviewed SDK in Release before running this suite.")
+
     def test_real_catalog(self):
         code, result = invoke("Optimus Search")
         self.assertEqual(code, 0)
