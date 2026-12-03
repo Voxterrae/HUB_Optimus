@@ -158,11 +158,14 @@ de hashes10/11 ni selección automática basada en runtimeconfig no confiable.
 La opción `--runtime-profile net11` también está disponible en modo ZIP, con
 los mismos controles. Produce `Optimus_Browser_Windows_0.3.3_alpha_net11.zip`
 y su checksum, manteniendo el nombre .NET10 y el layout interior existente.
-`VALIDACION.md` registra el perfil y la versión realmente verificados. La selección de fuentes de la base actual contiene un
-bloqueo independiente: `providers/brave/gateway/` activa el rechazo de fuente
-Gateway existente. Se conserva ese control. Una publicación verificada no
-significa que el ZIP completo de fuentes esté aceptado; hay que resolver ese
-alcance mediante una revisión específica, sin omitir ficheros silenciosamente.
+`VALIDACION.md` registra el perfil y la versión realmente verificados. Al recopilar fuentes Search, ambos perfiles excluyen exclusivamente los nueve
+archivos revisados del acompañante inactivo en `providers/brave/gateway/`.
+El inventario exacto figura en `BRAVE_GATEWAY_SOURCE`. Cada ZIP incluye en
+`VALIDACION.md` el número y las rutas realmente omitidas. Un árbol parcial o
+una ruta de gateway adicional detiene el empaquetado. Una fuente histórica
+sin gateway registra cero omisiones. Los controles de rutas, enlaces y
+contenido se aplican también a las nueve entradas. El repositorio conserva
+el componente completo y sus pruebas independientes.
 El selector11 queda dentro de `Source/Search/ci/net11/` al empaquetar las
 fuentes revisadas; no se añade una raíz de fuente arbitraria.
 
