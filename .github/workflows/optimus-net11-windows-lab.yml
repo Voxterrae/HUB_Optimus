@@ -1,5 +1,5 @@
 # Independent Windows lab, available on protected main after merge and run only by manual owner dispatch.
-# Related to #2229; source candidate #2234 is NOT integrated by this workflow.
+# Related to #2229. The lab checks out #2234 on a disposable runner. Product integration requires a separate PR merge.
 name: Optimus .NET 11 isolated Windows lab
 on:
   workflow_dispatch:
