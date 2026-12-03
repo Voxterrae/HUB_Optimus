@@ -1,4 +1,4 @@
-# REVIEW ONLY — proposed independent protected-main workflow, not installed or run.
+# Independent Windows lab, available on protected main after merge and run only by manual owner dispatch.
 # Related to #2229; source candidate #2232 is NOT integrated by this workflow.
 name: Optimus .NET 11 isolated Windows lab
 on:
@@ -28,6 +28,7 @@ jobs:
           github.ref == 'refs/heads/main' &&
           github.actor_id == '249308740' &&
           github.triggering_actor == 'Voxterrae' }}
+    # Pin the reviewed Windows Server 2025 x64 image, a standard GitHub-hosted runner.
     runs-on: windows-2025
     timeout-minutes: 30
     env:
