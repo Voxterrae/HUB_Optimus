@@ -26,6 +26,18 @@ PUBLIC_HELP_INDEX_SHA256S = frozenset({
     '18976d5bc476b8a8c2b7f653556f682e63ff00dc9f004453ce51a25f632a26b2',
 })
 EXCLUDED = {'.git', '.superpowers', 'bin', 'obj', 'artifacts', 'tooling', '__pycache__', '.pytest_cache', 'qa', 'testresults'}
+# Exact Search-source omissions from the inactive Brave companion. New paths require review.
+BRAVE_GATEWAY_SOURCE = frozenset({
+    'providers/brave/gateway/PROTOCOL.md',
+    'providers/brave/gateway/README.md',
+    'providers/brave/gateway/src/Optimus.Search.Brave.Gateway/CredentialRegistry.cs',
+    'providers/brave/gateway/src/Optimus.Search.Brave.Gateway/GatewayServer.cs',
+    'providers/brave/gateway/src/Optimus.Search.Brave.Gateway/Optimus.Search.Brave.Gateway.csproj',
+    'providers/brave/gateway/src/Optimus.Search.Brave.Gateway/PilotQuota.cs',
+    'providers/brave/gateway/src/Optimus.Search.Brave.Gateway/StrictInput.cs',
+    'providers/brave/gateway/tests/Optimus.Search.Brave.Gateway.Tests/Optimus.Search.Brave.Gateway.Tests.csproj',
+    'providers/brave/gateway/tests/Optimus.Search.Brave.Gateway.Tests/Program.cs',
+})
 PRIVATE_DIRS = {'userdata', 'user-data', 'user_data', 'browserdata', 'browser-data', 'profiles', 'profile', 'logs', 'secrets', '.ssh', '.aws', '.azure'}
 RESERVED = {'source', 'leeme.txt', 'validacion.md', 'decisiones.md', 'sha256sums.txt'}
 SECRET_EXT = {'.pfx', '.p12', '.key', '.pem', '.keystore', '.jks'}
@@ -282,17 +294,26 @@ def collect_source(files, source, prefix):
     result = subprocess.run(['git', '-C', str(source), 'ls-files', '-z', '--cached'], check=True, capture_output=True)
     source_names = result.stdout.decode('utf-8').split('\x00')
     selected = 0
+    omitted = []
     for name in sorted(set(filter(None, source_names))):
         parts = safe_path(name).parts
+        if any('gateway' in p.lower() for p in parts[:-1]):
+            if prefix != 'Source/Search/' or name not in BRAVE_GATEWAY_SOURCE:
+                raise PackagingError(f'Gateway source directory refused: {name}')
+            check_name(name)
+            read_file(source, name)
+            omitted.append(name)
+            continue
         if any(p.lower() in EXCLUDED for p in parts):
             continue
         check_name(name)
-        if any('gateway' in p.lower() for p in parts[:-1]):
-            raise PackagingError(f'Gateway source directory refused: {name}')
         files[prefix+name] = read_file(source, name)
         selected += 1
+    if omitted and set(omitted) != BRAVE_GATEWAY_SOURCE:
+        raise PackagingError('Incomplete Brave gateway source inventory')
     if not selected:
         raise PackagingError(f'No tracked source files found: {prefix}')
+    return omitted
 
 
 def collect_binary(binary, runtime_profile='net10'):
@@ -324,7 +345,8 @@ def collect_binary(binary, runtime_profile='net10'):
 def collect(source, search_source, binary, metadata, runtime_profile='net10'):
     files = collect_binary(binary, runtime_profile)
     collect_source(files, source, 'Source/Windows/')
-    collect_source(files, search_source, 'Source/Search/')
+    omitted = collect_source(files, search_source, 'Source/Search/')
+    omission_report = '\n'.join(f'- `{path}`' for path in omitted) or 'Ninguna.'
     files['LEEME.txt'] = LEEME.encode('utf-8')
     files['VALIDACION.md'] = (f"# Validación declarada — {VERSION}\n\n"
         f"Perfil runtime verificado: `{runtime_profile}` / `{RUNTIME_VERSIONS[runtime_profile]}`\n\n"
@@ -334,6 +356,7 @@ def collect(source, search_source, binary, metadata, runtime_profile='net10'):
         f"## Pruebas nativas\n\n{metadata['native_tests']}\n\n"
         f"## Componente acompañante\n\n{metadata['companion_tests']}\n\n"
         f"Repositorio: {metadata['companion_url']}\n\nPlugin: `{metadata['plugin_id']}`\n\n"
+        f"## Fuentes omitidas de Source/Search ({len(omitted)})\n\n{omission_report}\n\n"
         f"## Evidencia y límites\n\n{metadata['validation']}\n\n"
         "Ejecución real en Windows y aceptaciones de accesibilidad y seguridad pendientes.\n"
         "El empaquetador comprueba estructura, apphost PE x64, declaración .NET autocontenida, "

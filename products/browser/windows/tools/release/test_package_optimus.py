@@ -699,6 +699,51 @@ class PackagingTests(unittest.TestCase):
             filtered=subprocess.check_output(['git','hash-object','--path='+str(notice),str(notice)],text=True).strip()
             self.assertEqual(raw,filtered)
 
+    def test_exact_brave_gateway_omissions_in_both_archives(self):
+        # Use the actual tracked inventory as an independent oracle for this candidate.
+        search_root = SCRIPT.parents[3]/'search'
+        paths = subprocess.check_output(
+            ['git', '-C', str(search_root), 'ls-files', 'providers/brave/gateway'],
+            text=True).splitlines()
+        self.assertEqual(len(paths), 9)
+        for name in paths:
+            self.track(name, '// reviewed companion fixture', self.search)
+        for profile in ('net10', 'net11'):
+            with self.subTest(profile=profile):
+                if profile == 'net10':
+                    run = self.run_cli()
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    archive_name = 'Optimus_Browser_Windows_0.3.3_alpha.zip'
+                else:
+                    module, _ = self.net11_fixture()
+                    result, error = self.call_profile_packager(module, mode='package')
+                    self.assertEqual(result, 0, error)
+                    archive_name = module.NET11_ARCHIVE
+                with zipfile.ZipFile(self.root/'out'/archive_name) as archive:
+                    names = archive.namelist()
+                    self.assertFalse(any('/providers/brave/gateway/' in name for name in names))
+                    validation = archive.read(PREFIX+'VALIDACION.md').decode()
+                    report = validation.split('## Fuentes omitidas de Source/Search (9)\n\n')[1]
+                    self.assertEqual(report.split('\n\n', 1)[0].splitlines(),
+                                     [f'- `{path}`' for path in sorted(paths)])
+                    self.assertIn(PREFIX+'Source/Search/src/Optimus.Search/Program.cs', names)
+
+    def test_gateway_inventory_rejects_partial_unreviewed_and_wrong_scope(self):
+        first = 'providers/brave/gateway/PROTOCOL.md'
+        self.track(first, 'synthetic protocol', self.search)
+        partial = self.run_cli()
+        self.assertEqual(partial.returncode, 1)
+        self.assertIn('Incomplete Brave gateway source inventory', partial.stderr)
+        self.track('providers/brave/gateway/bin/extra.cs', 'unexpected', self.search)
+        extra = self.run_cli()
+        self.assertEqual(extra.returncode, 1)
+        self.assertIn('Gateway source directory refused', extra.stderr)
+        self.track(first, 'wrong scope', self.src)
+        wrong_scope = self.run_cli()
+        self.assertEqual(wrong_scope.returncode, 1)
+        self.assertIn('Gateway source directory refused', wrong_scope.stderr)
+        self.assertFalse((self.root/'out').exists())
+
     def test_net11_gateway_source_guard_stays_closed(self):
         module,_=self.net11_fixture()
         self.track('providers/brave/gateway/Program.cs','// separate gateway\n',self.search)
