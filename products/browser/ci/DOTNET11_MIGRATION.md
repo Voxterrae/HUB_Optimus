@@ -31,7 +31,7 @@ Run the profiles sequentially in one checkout because they share intermediate
 project directories. The runner selects the proper working directory, checks
 the effective SDK and target for every suite, uses a fresh package cache and
 an empty package-source configuration, validates the restored assets, and
-requires all 345 expected checks. A local invocation does not assert network
+requires all 346 expected checks. A local invocation does not assert network
 isolation. Its JSON receipt explicitly records that limitation and Windows
 acceptance as `NOT_RUN`.
 
