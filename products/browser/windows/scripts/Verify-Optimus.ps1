@@ -8,12 +8,7 @@ if (!$Artifact) { $Artifact = Join-Path $repo 'artifacts/win-x64' }
 $Artifact = [IO.Path]::GetFullPath($Artifact).TrimEnd([IO.Path]::DirectorySeparatorChar)
 Push-Location $repo
 try {
-    foreach ($suite in @('Optimus.Core.Tests', 'Optimus.Search.Tests', 'Optimus.Privacy.Tests')) {
-        & $Dotnet run --project (Join-Path 'tests' $suite) -c Release
-        if ($LASTEXITCODE -ne 0) { throw "Pruebas fallidas: $suite" }
-    }
-    & $Dotnet run --project (Join-Path $search 'tests/Optimus.Search.Tests') -c Release
-    if ($LASTEXITCODE -ne 0) { throw 'Pruebas del servicio fallidas.' }
+    & (Join-Path $PSScriptRoot 'Invoke-OptimusTestSuites.ps1') -Dotnet $Dotnet
     & $Python -m unittest discover -s tools/release -v
     if ($LASTEXITCODE -ne 0) { throw 'Pruebas del empaquetador fallidas.' }
     & $Dotnet build src/Optimus.App/Optimus.App.csproj -c Release -p:EnableWindowsTargeting=true -m:1
