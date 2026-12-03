@@ -109,7 +109,7 @@ class HarnessBoundaryTests(unittest.TestCase):
         self.assertEqual((baseline.sdk, baseline.property), ("10.0.403", "-p:OptimusUseNet11=false"))
         self.assertEqual((candidate.sdk, candidate.property), ("11.0.100", "-p:OptimusUseNet11=true"))
         self.assertEqual(candidate.cwd, "products/browser/search/ci/net11")
-        self.assertEqual(sum(s.expected for s in compat.SUITES), 345)
+        self.assertEqual(sum(s.expected for s in compat.SUITES), 346)
 
     def test_unknown_profile_rejected_before_subprocess(self):
         stdout = io.StringIO()

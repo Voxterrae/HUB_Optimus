@@ -3,7 +3,6 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Interop;
@@ -238,39 +237,4 @@ internal static class GuiSmoke
     [DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint obj);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint obj);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
-
-    private sealed class LocalPage : IDisposable
-    {
-        private readonly TcpListener listener = new(IPAddress.Loopback, 0);
-        private readonly CancellationTokenSource stop = new();
-        private readonly Task serving;
-        private int received;
-        public bool Received => Requests > 0;
-        public int Requests => Volatile.Read(ref received);
-        public string Address { get; }
-        public LocalPage()
-        {
-            listener.Start(); Address = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/";
-            serving = ServeAsync();
-        }
-        private async Task ServeAsync()
-        {
-            try
-            {
-                while (!stop.IsCancellationRequested)
-                {
-                    using var client = await listener.AcceptTcpClientAsync(stop.Token); using var stream = client.GetStream();
-                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stop.Token); deadline.CancelAfter(2000);
-                    var input = new byte[4096]; var count = await stream.ReadAsync(input, deadline.Token);
-                    if (count == 0) continue;
-                    Interlocked.Increment(ref received);
-                    var body = Encoding.UTF8.GetBytes("<!doctype html><html><title>Optimus smoke</title><h1>Optimus isolated smoke page</h1><p>Loopback only.</p></html>");
-                    var header = Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n");
-                    await stream.WriteAsync(header, deadline.Token); await stream.WriteAsync(body, deadline.Token);
-                }
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or SocketException or IOException) { }
-        }
-        public void Dispose() { stop.Cancel(); listener.Stop(); serving.GetAwaiter().GetResult(); stop.Dispose(); }
-    }
 }

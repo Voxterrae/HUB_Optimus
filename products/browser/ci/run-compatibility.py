@@ -54,7 +54,7 @@ SUITES = (
     Suite("remote", "products/browser/search/remote/tests/Optimus.Search.Remote.Tests/Optimus.Search.Remote.Tests.csproj", 19, "passed"),
     Suite("brave", "products/browser/search/providers/brave/tests/Optimus.Search.Brave.Tests/Optimus.Search.Brave.Tests.csproj", 59, "passed"),
     Suite("gateway", "products/browser/search/providers/brave/gateway/tests/Optimus.Search.Brave.Gateway.Tests/Optimus.Search.Brave.Gateway.Tests.csproj", 39, "passed"),
-    Suite("core", "products/browser/windows/tests/Optimus.Core.Tests/Optimus.Core.Tests.csproj", 39, "checks PASS"),
+    Suite("core", "products/browser/windows/tests/Optimus.Core.Tests/Optimus.Core.Tests.csproj", 40, "checks PASS"),
     Suite("privacy", "products/browser/windows/tests/Optimus.Privacy.Tests/Optimus.Privacy.Tests.csproj", 28, "PASS"),
 )
 
