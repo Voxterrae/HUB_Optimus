@@ -1,7 +1,7 @@
 {
   "package": "optimus-cctv-console",
   "version": "0.1.0",
-  "fileCount": 40,
+  "fileCount": 41,
   "files": [
     {
       "path": ".gitignore",
