@@ -46,14 +46,41 @@ jobs:
           \) | sed -n '1,200p'
 
       - name: Check Markdown links
+        id: links
+        continue-on-error: true
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
+        with: &link_check_inputs
+          output: ${{ runner.temp }}/lychee-report.md
           args: >-
             --no-progress
             --verbose
+            --host-concurrency 2
             README.md
             CONTRIBUTING.md
             docs/CONTRIBUTING.md
             'docs/**/*.md'
             ops/aws/operator-url-intake/*.md
           fail: true
+
+      - name: Check whether a single retry is appropriate
+        if: steps.links.outcome == 'failure'
+        env:
+          LYCHEE_EXIT: ${{ steps.links.outputs.exit_code }}
+        run: |
+          test "$LYCHEE_EXIT" = 2
+          # The pinned formatter lists one bullet per error occurrence.
+          awk '
+            /^\| .* Errors +\|/ { errors = $5 }
+            /^\* \[/ {
+              rows++
+              if ($2 != "[502]" && $2 != "[503]") other++
+            }
+            END { exit !(errors > 0 && rows == errors && !other) }
+          ' "$RUNNER_TEMP/lychee-report.md"
+          echo "Only HTTP 502/503 errors were reported. Rechecking once in 30 seconds."
+          sleep 30
+
+      - name: Recheck all Markdown links
+        if: steps.links.outcome == 'failure'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with: *link_check_inputs
