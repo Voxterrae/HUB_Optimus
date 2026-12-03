@@ -57,6 +57,8 @@ Test("Appearance settings: real disk roundtrip legacy defaults and unknown enum 
  const string bad="{\"Theme\":99,\"EasyMode\":true}";File.WriteAllText(path,bad);Check(store.Load().Error!=null&&store.Save(new())!=null&&File.ReadAllText(path)==bad,"Unknown enum remains untouched");
  } finally {Directory.Delete(dir,true);}
 });
+Test("Smoke page: idle and disconnected clients leave the next navigation available",
+    () => LocalPageChecks.ClientRecoveryAsync().GetAwaiter().GetResult());
 int failed=0;
 foreach(var t in tests) { try{t.Run();Console.WriteLine("PASS "+t.Name);}catch(Exception e){failed++;Console.WriteLine("FAIL "+t.Name+": "+e.Message);} }
 Console.WriteLine($"{tests.Count-failed}/{tests.Count} checks PASS");return failed==0?0:1;
