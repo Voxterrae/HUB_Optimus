@@ -31,8 +31,8 @@ EXPECTED_ACTION_PINS = {
         "v7.1.0",
     ),
     "aws-actions/configure-aws-credentials": (
-        "e1253824e5c10ff9df46874f81ed3ec929e19cfd",
-        "v6.3.0",
+        "45666896f5d8e0f10ae255413f3a4cdd03bdc8f5",
+        "v6.3.1",
     ),
     "actions/configure-pages": (
         "45bfe0192ca1faeb007ade9deae92b16b8254a0d",
