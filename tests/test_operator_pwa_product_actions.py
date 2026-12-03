@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -40,6 +41,42 @@ class _InlineScriptParser(HTMLParser):
         if tag == "script" and self._parts is not None:
             self.scripts.append("".join(self._parts))
             self._parts = None
+
+
+class _IntakeControlsParser(HTMLParser):
+    """Read the shipped control state before any browser script can run."""
+
+    def __init__(self):
+        super().__init__()
+        self.controls = []
+        self.fieldsets = []
+        self._inside_intake = False
+        self._ancestors = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self._inside_intake = attrs.get("id") == "product_intake"
+        if not self._inside_intake:
+            return
+        if tag == "fieldset":
+            self.fieldsets.append(attrs)
+            self._ancestors.append(attrs)
+        if tag in {"input", "textarea", "select", "button"}:
+            self.controls.append({
+                "tag": tag,
+                "attrs": attrs,
+                "fieldsets": [ancestor.get("id") for ancestor in self._ancestors],
+                "disabled": "disabled" in attrs or any(
+                    "disabled" in ancestor for ancestor in self._ancestors
+                ),
+            })
+
+    def handle_endtag(self, tag):
+        if tag == "fieldset" and self._inside_intake:
+            self._ancestors.pop()
+        if tag == "form":
+            self._inside_intake = False
 
 
 FULL_PAGE_HARNESS = r'''
@@ -214,6 +251,141 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _intake_controls():
+    parser = _IntakeControlsParser()
+    parser.feed(_read(INDEX))
+    return parser
+
+
+def test_intake_has_no_native_source_submission_before_initialization():
+    intake = _intake_controls()
+    source_ids = {"product_source_url", "product_source_text", "signal_source_type"}
+    source_controls = [control for control in intake.controls if control["attrs"].get("id") in source_ids]
+    assert len(source_controls) == 3
+    # A native submission must have neither successful source controls nor an
+    # editable path to them before the local-only handler is ready.
+    assert [
+        control["attrs"]["name"] for control in source_controls
+        if control["attrs"].get("name") and not control["disabled"]
+    ] == []
+    assert all(control["disabled"] for control in intake.controls)
+    # Names are unnecessary to the ID-based local intake. Their absence also
+    # prevents serialization if a later change accidentally unlocks a control.
+    assert all(not control["attrs"].get("name") for control in source_controls)
+    submit = next(control for control in intake.controls if control["attrs"].get("id") == "product_analyze")
+    assert submit["attrs"]["type"] == "submit"
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("interruption", [None, "before-submit-handler", "after-submit-handler"])
+def test_local_intake_unlocks_only_after_critical_initialization(interruption):
+    html = _read(INDEX)
+    scripts = _InlineScriptParser()
+    scripts.feed(html)
+    intake = _intake_controls()
+    prelude = FULL_PAGE_HARNESS.split(
+        'vm.runInContext(SOURCE, context, { filename: "operator-inline.js" });',
+        maxsplit=1,
+    )[0]
+    smoke = (
+        "const SOURCE = " + json.dumps(scripts.scripts[-1]) + ";\n"
+        + "const CLAIM_SOURCE = " + json.dumps(_read(CLAIM_DECOMPOSITION)) + ";\n"
+        + "const MARKUP_CONTROLS = " + json.dumps(intake.controls) + ";\n"
+        + "const MARKUP_FIELDSETS = " + json.dumps(intake.fieldsets) + ";\n"
+        + "const INTERRUPTION = " + json.dumps(interruption) + ";\n"
+        + prelude
+        + r'''
+// The real HTML supplies the initial attributes and fieldset ancestry. This
+// narrow DOM adapter exposes effective disabled state; browser navigation and
+// physical Enter submission are deliberately left to browser acceptance.
+for (const attrs of MARKUP_FIELDSETS) {
+  const fieldset = byId(attrs.id);
+  fieldset.tagName = "FIELDSET";
+  fieldset.disabled = Object.hasOwn(attrs, "disabled");
+}
+for (const control of MARKUP_CONTROLS) {
+  const node = byId(control.attrs.id);
+  node.disabled = Object.hasOwn(control.attrs, "disabled");
+  node.parentElement = control.fieldsets.length
+    ? byId(control.fieldsets[control.fieldsets.length - 1]) : null;
+}
+function effectivelyDisabled(node) {
+  for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+    if (ancestor.disabled) return true;
+  }
+  return false;
+}
+const input = byId("product_source_text");
+if (!effectivelyDisabled(input)) {
+  throw new Error("source intake is editable before local initialization");
+}
+let submitRegistered = false;
+const form = byId("product_intake");
+const register = form.addEventListener;
+form.addEventListener = function(type, listener) {
+  if (type === "submit") {
+    if (INTERRUPTION === "before-submit-handler") throw new Error("synthetic initialization interruption");
+    submitRegistered = true;
+  }
+  return register.call(this, type, listener);
+};
+if (INTERRUPTION === "after-submit-handler") {
+  Object.defineProperty(byId("product_loader"), "innerHTML", {
+    get() { return ""; },
+    set() { throw new Error("synthetic initialization interruption"); }
+  });
+}
+let initializationError;
+try {
+  vm.runInContext(SOURCE, context, {filename: "operator-inline.js"});
+} catch (error) {
+  initializationError = error;
+}
+(async () => {
+  if (INTERRUPTION) {
+    if (initializationError?.message !== "synthetic initialization interruption") {
+      throw new Error(`wrong initialization interruption: ${initializationError?.message}`);
+    }
+    if (submitRegistered !== (INTERRUPTION === "after-submit-handler")) {
+      throw new Error("initialization interrupted on the wrong side of handler registration");
+    }
+    // Input listeners can be installed earlier than the submit handler. Even
+    // if one enables the child button, the enclosing intake must stay closed.
+    input.value = "El registro sintético indica dos cajas.\nEl recuento sintético indica tres cajas.";
+    await input.emit("input");
+    if (!effectivelyDisabled(input) || !effectivelyDisabled(byId("product_analyze"))) {
+      throw new Error("interrupted initialization unlocked source intake");
+    }
+    if (fetchCalls !== 0) throw new Error("interrupted public initialization fetched material");
+    return;
+  }
+  if (initializationError) throw initializationError;
+  if (!submitRegistered || effectivelyDisabled(input)) {
+    throw new Error("completed local initialization did not unlock intake");
+  }
+  const fixture = "El registro sintético indica dos cajas.\nEl recuento sintético indica tres cajas.";
+  byId("product_source_url").value = "https://example.invalid/piloto-operator";
+  input.value = fixture;
+  byId("signal_source_type").value = "automatic";
+  await input.emit("input");
+  if (effectivelyDisabled(byId("product_analyze"))) throw new Error("local submit remained disabled after input");
+  let prevented = false;
+  await form.emit("submit", {preventDefault() { prevented = true; }});
+  if (!prevented) throw new Error("local submit did not cancel native transmission");
+  if (byId("product_source_preview").hidden
+      || byId("product_source_preview_text").textContent !== fixture) {
+    throw new Error("local submission did not preserve the complete synthetic source snapshot");
+  }
+  if (fetchCalls !== 0) throw new Error("local public submission fetched material");
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
 def _named_function(html: str, name: str) -> str:
     match = re.search(
         rf"    function {re.escape(name)}\([^)]*\) \{{.*?\n    \}}",
@@ -222,6 +394,221 @@ def _named_function(html: str, name: str) -> str:
     )
     assert match is not None, name
     return match.group(0)
+
+
+def _run_claim_focus_scenario(body):
+    html = _read(INDEX)
+    scripts = _InlineScriptParser()
+    scripts.feed(html)
+    prelude = FULL_PAGE_HARNESS.split(
+        'vm.runInContext(SOURCE, context, { filename: "operator-inline.js" });',
+        maxsplit=1,
+    )[0]
+    scenario = r'''
+const firstExcerpt = "El registro sintético indica dos cajas. El recuento sintético indica tres cajas. El tercer registro sintético sigue abierto.";
+const secondExcerpt = "El otro lote sintético contiene una caja.";
+const canonical = canonicalSource(`${firstExcerpt}\n${secondExcerpt}`);
+const selectedExcerpts = [firstExcerpt, secondExcerpt].map((text, index) => {
+  const start = index === 0 ? 0 : Array.from(firstExcerpt).length + 1;
+  return {
+    excerpt_id: `excerpt-${index + 1}`,
+    text,
+    span_start: start,
+    span_end: start + Array.from(text).length,
+    span_unit: "unicode-code-point",
+    source_text_fingerprint: canonical.fingerprint,
+    passage_scope: "complete-candidate-passage",
+    selection_origin: "human-confirmed"
+  };
+});
+currentConfirmedSourceSelection = {
+  source_text_fingerprint: canonical.fingerprint,
+  excerpts: selectedExcerpts
+};
+currentClaimDraftSet = claimDraftModel.proposeClaimSet(selectedExcerpts, {hashText: sha256Hex});
+renderClaimDraftGroups();
+renderClaimDraftValidation();
+if (currentClaimDraftSet.groups[0].claims.length !== 3
+    || currentClaimDraftSet.groups[1].claims.length !== 1) {
+  throw new Error("synthetic source did not produce the hand-checked three-plus-one proposals");
+}
+function findControl(selector) {
+  const node = $("product_claim_draft_groups").querySelector(selector);
+  if (!node) throw new Error(`missing rendered control: ${selector}`);
+  return node;
+}
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+''' + body
+    smoke = (
+        "const SOURCE = " + json.dumps(scripts.scripts[-1]) + ";\n"
+        + "const CLAIM_SOURCE = " + json.dumps(_read(CLAIM_DECOMPOSITION)) + ";\n"
+        + "const I18N_SOURCE = " + json.dumps(_read(OPERATOR_I18N)) + ";\n"
+        + "const SCENARIO = " + json.dumps(scenario) + ";\n"
+        + prelude
+        + r'''
+// Parse only the claim renderer's actual article, textarea and button output.
+// Replacing innerHTML disconnects every old control and resets its focus to
+// BODY. The full application and model run unchanged against this DOM adapter;
+// real keyboard/Tab and native browser focus remain separate acceptance.
+document.activeElement = document.body;
+let renderedControls = [];
+const claimContainer = byId("product_claim_draft_groups");
+function attributes(raw) {
+  const result = {};
+  for (const match of raw.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) {
+    result[match[1]] = match[2] ?? "";
+  }
+  return result;
+}
+function renderedNode(attrs, group, text = "") {
+  const node = element(attrs.id || "");
+  node.attributes = attrs;
+  node.group = group;
+  node.value = text;
+  node.hidden = Object.hasOwn(attrs, "hidden");
+  node.isConnected = true;
+  node.focus = () => {
+    if (node.isConnected && !node.hidden) document.activeElement = node;
+  };
+  if (attrs.id) nodes.set(attrs.id, node);
+  return node;
+}
+claimContainer.querySelector = (selector) => {
+  const group = selector.match(/^\[data-claim-group="(\d+)"\]\s+/);
+  const leaf = (group ? selector.slice(group[0].length) : selector)
+    .match(/^\[([\w-]+)="([^"]*)"\]$/);
+  if (!leaf) throw new Error(`unsupported focus-test selector: ${selector}`);
+  return renderedControls.find((node) => (
+    (!group || node.group === group[1]) && node.getAttribute(leaf[1]) === leaf[2]
+  )) || null;
+};
+let renderedHtml = "";
+Object.defineProperty(claimContainer, "innerHTML", {
+  get() { return renderedHtml; },
+  set(html) {
+    renderedHtml = html;
+    for (const old of renderedControls) {
+      old.isConnected = false;
+      if (old.id) nodes.delete(old.id);
+      if (document.activeElement === old) document.activeElement = document.body;
+    }
+    renderedControls = [];
+    for (const article of html.matchAll(/<article\b([^>]*)>([\s\S]*?)<\/article>/g)) {
+      const group = attributes(article[1])["data-claim-group"];
+      for (const control of article[2].matchAll(/<(textarea|button)\b([^>]*)>([\s\S]*?)<\/\1>/g)) {
+        renderedControls.push(renderedNode(attributes(control[2]), group, control[3]));
+      }
+    }
+  }
+});
+document.getElementById = (id) => (
+  /^product_claim_\d+_\d+$/.test(id) ? nodes.get(id) || null : byId(id)
+);
+vm.runInContext(I18N_SOURCE, context, {filename: "i18n.v1.js"});
+// These records contain JSON values only. Clone them in the VM's own realm so
+// the real model's plain-object validation is not changed by the Node adapter.
+vm.runInContext("globalThis.structuredClone = (value) => JSON.parse(JSON.stringify(value));", context);
+vm.runInContext(SOURCE, context, {filename: "operator-inline.js"});
+vm.runInContext(SCENARIO, context, {filename: "claim-focus-scenario.js"});
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("setup,trigger,action,target,expected_text", [
+    (
+        "", '[data-claim-group="0"] [data-review-claim-proposal="1"]',
+        "reviewClaimProposal(0, 1)", '[data-claim-group="0"] [data-claim-text="1"]',
+        "El recuento sintético indica tres cajas.",
+    ),
+    (
+        "", '[data-claim-group="1"] [data-review-claim-proposal="0"]',
+        "reviewClaimProposal(1, 0)", '[data-claim-group="1"] [data-claim-text="0"]',
+        "El otro lote sintético contiene una caja.",
+    ),
+    (
+        "", '[data-claim-group="0"] [data-remove-claim-draft="1"]',
+        "removeClaimDraft(0, 1)", '[data-claim-group="0"] [data-claim-text="1"]',
+        "El tercer registro sintético sigue abierto.",
+    ),
+    (
+        "", '[data-claim-group="0"] [data-remove-claim-draft="2"]',
+        "removeClaimDraft(0, 2)", '[data-claim-group="0"] [data-claim-text="1"]',
+        "El recuento sintético indica tres cajas.",
+    ),
+    (
+        "", '[data-claim-group="1"] [data-remove-claim-draft="0"]',
+        "removeClaimDraft(1, 0)", '[data-add-claim-draft="1"]', None,
+    ),
+    (
+        "removeClaimDraft(0, 1);", '[data-claim-group="0"] [data-restore-claim-proposal="1"]',
+        "restoreClaimProposal(0, 1)", '[data-claim-group="0"] [data-claim-text="2"]',
+        "El recuento sintético indica tres cajas.",
+    ),
+], ids=["review-same-index", "review-other-group", "remove-middle", "remove-last", "remove-only", "restore-appended"])
+def test_proposal_action_focuses_the_new_same_group_control(setup, trigger, action, target, expected_text):
+    _run_claim_focus_scenario(
+        setup + "\n"
+        + "const trigger = findControl(" + json.dumps(trigger) + ");\n"
+        + 'const oldTarget = $("product_claim_draft_groups").querySelector(' + json.dumps(target) + ");\n"
+        + r'''
+const sourceBefore = JSON.stringify(currentConfirmedSourceSelection);
+const excerptsBefore = currentClaimDraftSet.groups.map((group) => group.exact_excerpt).join("\n");
+$("product_confirm_claims").checked = true;
+trigger.focus();
+'''
+        + action + ";\n"
+        + "const target = findControl(" + json.dumps(target) + ");\n"
+        + "const expectedText = " + json.dumps(expected_text) + ";\n"
+        + r'''
+assert(document.activeElement === target && target.isConnected,
+  `proposal action lost focus; wanted ${target.id || target.getAttribute("data-add-claim-draft")}`);
+assert(target !== oldTarget && (!oldTarget || !oldTarget.isConnected) && !trigger.isConnected,
+  "focus was not restored to a newly rendered connected control");
+if (expectedText !== null) assert(target.value === expectedText, "focused the wrong surviving or restored claim");
+assert(JSON.stringify(currentConfirmedSourceSelection) === sourceBefore, "proposal action changed the source selection");
+assert(currentClaimDraftSet.groups.map((group) => group.exact_excerpt).join("\n") === excerptsBefore,
+  "proposal action changed an exact source excerpt");
+assert(currentConfirmedClaimSet === null && currentClaimDraftSet.confirmation === null
+  && !$("product_confirm_claims").checked, "proposal action retained a claim-set confirmation");
+'''
+    )
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("setup,action", [
+    ("", "reviewClaimProposal(99, 0)"),
+    ("", "reviewClaimProposal(0, 99)"),
+    ("addClaimDraft(0);", "reviewClaimProposal(0, 3)"),
+    ('currentClaimDraftSet.groups[0].proposal_reviews[1].review_disposition = "omitted";', "reviewClaimProposal(0, 1)"),
+    ("", "removeClaimDraft(99, 0)"),
+    ("", "removeClaimDraft(0, 99)"),
+    ("", "restoreClaimProposal(99, 0)"),
+    ("", "restoreClaimProposal(0, 99)"),
+    ("", "restoreClaimProposal(0, 0)"),
+    ("removeClaimDraft(0, 1); for (let index = 0; index < 17; index += 1) addClaimDraft(1);", "restoreClaimProposal(0, 1)"),
+], ids=["review-group", "review-claim", "review-human-row", "review-omitted", "remove-group", "remove-claim",
+        "restore-group", "restore-proposal", "restore-not-omitted", "restore-total-limit"])
+def test_invalid_proposal_action_preserves_focus_and_claim_state(setup, action):
+    _run_claim_focus_scenario(
+        setup + "\n"
+        + r'''
+const trigger = findControl('[data-add-claim-draft="0"]');
+trigger.focus();
+const before = JSON.stringify(currentClaimDraftSet);
+'''
+        + action + ";\n"
+        + r'''
+assert(document.activeElement === trigger && trigger.isConnected, "guarded action moved focus or rerendered controls");
+assert(JSON.stringify(currentClaimDraftSet) === before, "guarded action changed the claim set");
+'''
+    )
 
 
 def _operator_i18n_node_prelude() -> str:
@@ -398,7 +785,7 @@ const fields = {
   product_source_text: {value: "Synthetic issue report for canonical intake testing."},
   signal_source_type: {value: "automatic"},
   audit_source_type: {textContent: ""},
-  audit_source_url: {textContent: ""},
+  audit_source_url: {textContent: "", setAttribute() {}, removeAttribute() {}},
   audit_source_text: {textContent: ""},
   product_analyze: {disabled: true},
   product_wait_status: {textContent: ""}
@@ -515,7 +902,7 @@ if (fields.audit_source_text.textContent !== "2 characters supplied in primary i
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -543,7 +930,7 @@ if (canonicalIntakeState().sourceType !== "human-situation") {
 }
 '''
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -602,12 +989,12 @@ def test_operator_uses_only_controlled_url_intake_fetch():
     assert "fetch(sourceUrl" not in html
     assert "fetch(url" not in html
     assert '<form class="panel full product-intake"' in html
-    assert 'id="product_source_url" name="source_url" type="url"' in html
+    assert 'id="product_source_url" type="url"' in html
     assert 'id="product_analyze" type="submit"' in html
     assert 'id="product_source_preview"' in html
     assert 'id="product_confirm_source" type="checkbox"' in html
     assert 'id="product_confirm_claims" type="checkbox"' in html
-    assert '<script src="./i18n.v1.js"></script>' in html
+    assert '<script src="./i18n.v1.js?v=1.4.4"></script>' in html
     assert '<script src="./claim-decomposition.v1.js"></script>' in html
     assert re.search(r'<script[^>]+src="https?://', html) is None
 
@@ -628,7 +1015,94 @@ def test_full_public_operator_submit_never_fetches_a_supplied_url():
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
+        capture_output=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+def test_audit_source_url_uses_locale_for_the_fallback_and_ltr_for_a_url():
+    html = _read(INDEX)
+    parser = _InlineScriptParser()
+    parser.feed(html)
+    audit_tag = re.search(r'<p id="audit_source_url"([^>]*)>', html)
+    assert audit_tag is not None
+    audit_attributes = dict(re.findall(r'([\w-]+)="([^"]*)"', audit_tag.group(1)))
+    prelude = FULL_PAGE_HARNESS.split(
+        'vm.runInContext(SOURCE, context, { filename: "operator-inline.js" });',
+        maxsplit=1,
+    )[0]
+    smoke = (
+        f"const SOURCE = {json.dumps(parser.scripts[0])};\n"
+        f"const CLAIM_SOURCE = {json.dumps(_read(CLAIM_DECOMPOSITION))};\n"
+        f"const I18N_SOURCE = {json.dumps(_read(OPERATOR_I18N))};\n"
+        f"const AUDIT_ATTRIBUTES = {json.dumps(audit_attributes)};\n"
+        + prelude
+        + r'''
+const audit = byId("audit_source_url");
+for (const [key, value] of Object.entries(AUDIT_ATTRIBUTES)) audit.setAttribute(key, value);
+const languages = new Map(["he", "zh-Hans"].map((locale) => {
+  const button = element();
+  button.setAttribute("data-operator-language", locale);
+  return [locale, button];
+}));
+document.querySelectorAll = (selector) => {
+  if (selector === "[data-operator-language]") return [...languages.values()];
+  if (selector === "[data-op-i18n]" && audit.getAttribute("data-op-i18n")) return [audit];
+  return [];
+};
+window.location.search = "?lang=he";
+context.confirm = () => true;
+vm.runInContext(I18N_SOURCE, context, {filename: "i18n.v1.js"});
+vm.runInContext(SOURCE, context, {filename: "operator-inline.js"});
+
+function assertAudit(expectedText, language, direction, hasUrl = false) {
+  const actual = [
+    audit.textContent,
+    audit.getAttribute("lang") || document.documentElement.lang,
+    audit.getAttribute("dir") || document.documentElement.dir,
+    audit.getAttribute("dir")
+  ];
+  const expected = [expectedText, language, direction, hasUrl ? "ltr" : null];
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(`audit source expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+  }
+  if (audit.getAttribute("href") || audit.children.length) {
+    throw new Error("audit source became a link or inserted markup");
+  }
+}
+
+(async () => {
+  const input = byId("product_source_url");
+  const url = "https://example.test/נתיב?source=测试";
+  assertAudit("לא נמסר", "he", "rtl");
+  input.value = url;
+  await input.emit("input");
+  assertAudit(url, "he", "ltr", true);
+  await languages.get("zh-Hans").emit("click");
+  assertAudit(url, "zh-Hans", "ltr", true);
+  input.value = "";
+  await input.emit("input");
+  assertAudit("未提供", "zh-Hans", "ltr");
+  await languages.get("he").emit("click");
+  assertAudit("לא נמסר", "he", "rtl");
+  input.value = url;
+  await input.emit("input");
+  await byId("clear_all").emit("click");
+  assertAudit("לא נמסר", "he", "rtl");
+  if (input.value || fetchCalls !== 0) throw new Error("audit source lifecycle retained or fetched the URL");
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"],
+        input=smoke,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -870,7 +1344,7 @@ async function expectInvalid(payload, status = 200, ok = true, requestUrl = sour
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -966,7 +1440,7 @@ for (const [error, status] of Object.entries(PUBLIC_INTAKE_NGINX_ERROR_HTTP_STAT
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -1031,7 +1505,7 @@ async function fetch(_endpoint, options) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -1067,7 +1541,7 @@ def test_operator_progress_is_immediate_and_only_network_intake_has_a_deadline()
     assert "const CONTROLLED_INTAKE_CLIENT_TIMEOUT_MS = 15000;" in html
     assert 'new ControlledIntakeError("url_fetch_timeout", 504)' in html
     assert "return await Promise.race([request, deadline]);" in html
-    assert "hub-optimus-operator-v0-30" in sw
+    assert "hub-optimus-operator-v0-33" in sw
 
 
 def test_operator_draft_is_source_bound_and_conservative():
@@ -1196,7 +1670,7 @@ for (const claim of records.claims) {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -1485,7 +1959,7 @@ for (const mutate of mutations) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -1603,7 +2077,7 @@ for (const locale of operatorI18n.supportedLocales) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -1652,7 +2126,7 @@ if (currentClaimDraftSet.groups[0].proposal_reviews[0].review_disposition !== "p
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -1720,7 +2194,7 @@ for (const excerpt of multilingualExcerpts) {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -1861,7 +2335,7 @@ assert(!brokenUnicode.ok && brokenUnicode.code === "unicode", "broken surrogate 
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -1900,7 +2374,7 @@ for (let index = 0; index < result.length; index += 1) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -2004,7 +2478,7 @@ if (currentSourceSelectionState.mode !== "operator-text" || currentRetrievedSour
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -2070,7 +2544,7 @@ for (const {source, expected} of examples) {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2139,7 +2613,7 @@ def test_url_retrieval_discards_stale_async_responses_and_confirmation_removal()
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2285,7 +2759,7 @@ function renderUrlIntakeFallback(url, error) {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2543,7 +3017,7 @@ async function readControlledUrlText(url, {signal} = {}) {
 });
 '''
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -2638,7 +3112,7 @@ async function readControlledUrlText(url, {signal} = {}) {
 });
 '''
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -2696,7 +3170,7 @@ def test_operator_context_limit_is_disclosed_and_visible_in_every_locale():
     assert "pasted text is used in full as the local source" in html
     assert "the 1,200-character context limit does not apply" in html
     assert 'id="product_source_text"' in html
-    assert 'id="product_source_text" name="source_text"' in html
+    assert 'id="product_source_text" dir="auto"' in html
     assert not re.search(r'id="product_source_text"[^>]*\bmaxlength=', html)
     assert "operatorContextCard(currentCaseMetadata.operator_context)" in html
 
@@ -2746,7 +3220,7 @@ for (const language of ["en", "es", "de", "ru", "he", "zh-Hans"]) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -2844,7 +3318,7 @@ if (sourceReferenceForIntake(pasted) !== "operator-pasted-text-with-unverified-u
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2880,7 +3354,7 @@ for (const secret of ["path-secret", "top-secret", "hidden", "private", "ST-secr
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2931,7 +3405,7 @@ if (currentCaseMetadata.relationships.length !== 1 || currentCaseMetadata.relati
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -2994,7 +3468,7 @@ def test_advanced_saved_draft_has_an_explicit_privacy_lifecycle():
 @pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
 def test_clear_all_atomically_discards_active_v2_without_touching_saved_history():
     html = _read(INDEX)
-    clear_all = _named_function(html, "clearAll")
+    clear_all = _named_function(html, "renderAuditSourceUrl") + _named_function(html, "clearAll")
     smoke = r'''
 const sentinel = "SECRET-V2-SENTINEL";
 const saved = new Map([
@@ -3064,6 +3538,7 @@ const element = (value = "") => ({
   checked: false,
   textContent: sentinel,
   innerHTML: sentinel,
+  removeAttribute(name) { delete this[name]; },
   replaceChildren() { this.textContent = ""; this.innerHTML = ""; }
 });
 const fields = Object.fromEntries([
@@ -3208,7 +3683,7 @@ if (saved.get("hub_optimus_operator_case_v1") !== "saved-draft-remains"
 }
 '''
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -3460,7 +3935,7 @@ if (!notices.some((message) => message.includes("could not be deleted"))) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -3537,7 +4012,7 @@ if (fields.result_input.value || fields.result_view.textContent) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -3608,20 +4083,36 @@ function withoutIsolates(value) {
 """
         + helpers
         + """
-const pasted = shareProvenanceLines({
-  source_url: "https://example.com/source",
+const suppliedUrl = "https://example.org/reports/" + "public-".repeat(40) + "?prueba=operator#referencia";
+const pastedRecord = {
+  source_url: suppliedUrl,
   intake_record: {
     mode: "operator-pasted-text-with-url",
-    original_url: "https://example.com/source",
+    original_url: suppliedUrl,
     final_url: null,
     attribution: "operator-provided-url-not-fetched"
   }
-});
+};
+const pasted = shareProvenanceLines(pastedRecord);
 if (!pasted[0].includes("Operator did not fetch the URL")) {
   throw new Error("pasted text and URL boundary lost");
 }
-if (withoutIsolates(pasted[1]) !== "Supplied URL, not fetched: https://example.com/") {
-  throw new Error("unfetched URL label lost");
+if (withoutIsolates(pasted[1]) !== `Supplied URL, not fetched: ${suppliedUrl}`) {
+  throw new Error("supplied URL path, query or fragment lost or truncated");
+}
+for (const locale of operatorI18n.supportedLocales) {
+  activeOperatorLanguage = locale;
+  if (!withoutIsolates(shareProvenanceLines(pastedRecord)[1]).includes(suppliedUrl)) {
+    throw new Error(`supplied URL changed in ${locale}`);
+  }
+}
+activeOperatorLanguage = "en";
+const legacy = shareProvenanceLines({
+  source_url: suppliedUrl,
+  intake_record: { attribution: "operator-provided-url-not-fetched" }
+});
+if (withoutIsolates(legacy[1]) !== `Supplied URL, not fetched: ${suppliedUrl}`) {
+  throw new Error("legacy manual attribution URL lost");
 }
 
 const fetched = shareProvenanceLines({
@@ -3629,7 +4120,8 @@ const fetched = shareProvenanceLines({
   intake_record: {
     mode: "controlled-url",
     original_url: "https://origin.example/report",
-    final_url: "https://final.example/report"
+    final_url: "https://user:password@final.example/report?token=private#secret",
+    attribution: "operator-provided-url-not-fetched"
   }
 });
 if (!fetched[0].includes("controlled URL intake")) {
@@ -3643,9 +4135,193 @@ if (withoutIsolates(fetched[1]) !== "Retrieved URL: https://final.example/") {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("locale", ["en", "es", "de", "ru", "he", "zh-Hans"])
+def test_manual_share_urls_remove_userinfo_and_padding_without_losing_provenance(locale):
+    html = _read(INDEX)
+    smoke = (
+        _operator_i18n_node_prelude()
+        + _intake_record_helpers(html)
+        + _share_provenance_helpers(html)
+        + f"\nactiveOperatorLanguage = {json.dumps(locale)};\n"
+        + r'''
+function compactText(value, maxLength) {
+  return String(value).slice(0, maxLength);
+}
+// Reserved example domains and invented credentials only; no request is made.
+const cases = [
+  [" \thttps://synthetic-user:synthetic-password@example.org/report?view=full#source\r\n ",
+   "https://example.org/report?view=full#source"],
+  ["https://synthetic-user@example.org/report?view=full#source",
+   "https://example.org/report?view=full#source"],
+  ["https://:synthetic-password@example.org/report?view=full#source",
+   "https://example.org/report?view=full#source"],
+  ["https://synthetic%40user:synthetic%3Apassword@example.org/a%2Fb?x=%2F&x=two+words#part%20one",
+   "https://example.org/a%2Fb?x=%2F&x=two+words#part%20one"],
+  ["https://synthetic@user:synthetic@password@example.org/report?q=a@b#c@d",
+   "https://example.org/report?q=a@b#c@d"],
+  [" \nHTTP://synthetic-user:synthetic-password@[2001:db8::1]:8080/report?q=a%20b#source\t ",
+   "http://[2001:db8::1]:8080/report?q=a%20b#source"],
+  ["https://synthetic-\tuser:synthetic-\npassword@example.org/report?q=a%20b#source",
+   "https://example.org/report?q=a%20b#source"],
+  ["https://synthetic-user:synthetic-password@example.org/a b?q=two words#part one",
+   "https://example.org/a%20b?q=two%20words#part%20one"],
+  [" \thttps://example.org/@public/a%2Fb?email=a@b&x=1&x=2#c@d \n",
+   "https://example.org/@public/a%2Fb?email=a@b&x=1&x=2#c@d"],
+  ["https://example.org/reports/" + "public-".repeat(40) + "?view=full#source",
+   "https://example.org/reports/" + "public-".repeat(40) + "?view=full#source"]
+];
+for (const [raw, expected] of cases) {
+  if (localAttributionUrl(raw) !== expected) {
+    throw new Error(`manual attribution did not sanitize synthetic URL in ${activeOperatorLanguage}`);
+  }
+  for (const record of [
+    {intake_record: {mode: "operator-pasted-text-with-url", original_url: raw}},
+    {source_url: raw, intake_record: {attribution: "operator-provided-url-not-fetched"}}
+  ]) {
+    const lines = shareProvenanceLines(record);
+    if (lines[0] !== opText("shareProvenancePasted")
+        || lines[1] !== opText("shareSuppliedUrl", {url: ltrIsolate(expected)})) {
+      throw new Error(`manual share URL or unverified boundary changed in ${activeOperatorLanguage}`);
+    }
+  }
+  const intake = buildIntakeRecord("Synthetic pasted text", raw);
+  if (intake.original_url !== expected || intake.final_url !== null || intake.retrieved_at !== null) {
+    throw new Error("local attribution leaked userinfo or claimed retrieval");
+  }
+}
+for (const invalid of [null, "", "  ", "https://", "not a URL", "javascript:alert(1)",
+                       "data:text/plain,synthetic", "ftp://synthetic:password@example.org/file"]) {
+  const lines = shareProvenanceLines({intake_record: {
+    mode: "operator-pasted-text-with-url", original_url: invalid
+  }});
+  if (localAttributionUrl(invalid) !== null || lines[1] !== "") {
+    throw new Error("invalid or non-HTTP URL reached shared attribution");
+  }
+}
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("locale", ["en", "es", "de", "ru", "he", "zh-Hans"])
+def test_controlled_share_urls_keep_origin_only_privacy_in_every_locale(locale):
+    html = _read(INDEX)
+    smoke = (
+        _operator_i18n_node_prelude()
+        + _intake_record_helpers(html)
+        + _share_provenance_helpers(html)
+        + f"\nactiveOperatorLanguage = {json.dumps(locale)};\n"
+        + r'''
+function compactText(value, maxLength) {
+  return String(value).slice(0, maxLength);
+}
+const raw = " \thttps://synthetic-user:synthetic-password@example.org/private-path?ticket=synthetic-ticket#private-fragment\n ";
+for (const record of [
+  {intake_record: {final_url: raw, original_url: "https://original.example/"}},
+  {intake_record: {original_url: raw}},
+  {source_url: raw, intake_record: {}}
+]) {
+  record.intake_record.mode = "controlled-url";
+  // Controlled mode takes precedence over a contradictory legacy marker.
+  record.intake_record.attribution = "operator-provided-url-not-fetched";
+  const lines = shareProvenanceLines(record);
+  if (lines[0] !== opText("shareProvenanceRetrieved")
+      || lines[1] !== opText("shareRetrievedUrl", {url: ltrIsolate("https://example.org/")})) {
+    throw new Error(`controlled URL privacy changed in ${activeOperatorLanguage}`);
+  }
+}
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for JavaScript validation")
+@pytest.mark.parametrize("locale", ["en", "es", "de", "ru", "he", "zh-Hans"])
+@pytest.mark.parametrize("with_userinfo", [False, True], ids=["public-url", "synthetic-userinfo"])
+def test_copy_summary_keeps_pasted_text_full_url_and_unverified_attribution(locale, with_userinfo):
+    parser = _InlineScriptParser()
+    parser.feed(_read(INDEX))
+    parser.close()
+    assert len(parser.scripts) == 1
+    harness = FULL_PAGE_HARNESS.rsplit("(async () => {", 1)[0].replace(
+        "vm.createContext(context);",
+        "vm.createContext(context);\nvm.runInContext(I18N_SOURCE, context);",
+    )
+    smoke = (
+        f"const SOURCE = {json.dumps(parser.scripts[0])};\n"
+        f"const CLAIM_SOURCE = {json.dumps(_read(CLAIM_DECOMPOSITION))};\n"
+        f"const I18N_SOURCE = {json.dumps(_read(OPERATOR_I18N))};\n"
+        f"const LOCALE = {json.dumps(locale)};\n"
+        f"const WITH_USERINFO = {json.dumps(with_userinfo)};\n"
+        + harness
+        + r'''
+(async () => {
+  const exactText = "El equipo cont\u00f3 dos cajas.";
+  const exactUrl = "https://example.org/?prueba=operator#referencia";
+  const suppliedUrl = WITH_USERINFO
+    ? " \tHTTPS://synthetic-user:synthetic-password@example.org/?prueba=operator#referencia\r\n "
+    : exactUrl;
+  const record = {
+    normalizer_version: "operator-source-bound-v2",
+    source_type: "automatic",
+    signal_domain: "general",
+    operational_signal: "triage",
+    source_url: suppliedUrl,
+    intake_record: {
+      mode: "operator-pasted-text-with-url",
+      original_url: suppliedUrl,
+      final_url: null,
+      attribution: "operator-provided-url-not-fetched"
+    },
+    claims: [{id: "claim-1", text: exactText, source_quote_type: "exact"}],
+    evidence_records: [{id: "evidence-1", text: exactText, supports_claim_ids: ["claim-1"]}]
+  };
+  window.location.pathname = "/operator/";
+  vm.runInContext(`
+    activeOperatorLanguage = ${JSON.stringify(LOCALE)};
+    currentMemoryRecord = ${JSON.stringify(record)};
+    setMemoryActionsEnabled(true);
+  `, context);
+  let copied = "";
+  window.navigator.clipboard = {async writeText(text) { copied = text; }};
+  await byId("share_memory_link").emit("click");
+  if (!copied.includes(exactText) || !copied.includes(exactUrl)) {
+    throw new Error("copy summary lost the exact text or supplied URL");
+  }
+  if (!copied.includes(vm.runInContext('opText("shareProvenancePasted")', context))) {
+    throw new Error("copy summary lost the unverified attribution boundary");
+  }
+  if (copied.includes(vm.runInContext('opText("shareProvenanceRetrieved")', context))) {
+    throw new Error("copy summary misrepresented the supplied URL as retrieved");
+  }
+  if (copied.includes("synthetic-user") || copied.includes("synthetic-password")
+      || copied.includes("\t") || copied.includes("\r")) {
+    throw new Error("copy summary exposed synthetic userinfo or URL padding");
+  }
+  if (fetchCalls !== 0 || !byId("memory_status").textContent.includes(
+      vm.runInContext('opText("msgSummaryCopied")', context))) {
+    throw new Error("copy summary fetched a URL or failed to confirm the copy");
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -3699,7 +4375,7 @@ for (const size of [360, 361, 480]) {
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
     assert re.search(
@@ -3720,7 +4396,7 @@ def test_public_url_only_fallback_is_immediate_and_points_to_private_operator():
 
     assert "Authenticated URL intake required" in catalog
     assert "Public Operator did not send this URL" in catalog
-    assert "Sign in to private Operator" in catalog
+    assert "Private URL intake (activation pending)" in catalog
     assert "no request was sent" in catalog
     assert (
         'const PRIVATE_OPERATOR_LOGIN_URL = "https://api.huboptimus.dev/oauth2/start?'
@@ -3732,7 +4408,7 @@ def test_public_url_only_fallback_is_immediate_and_points_to_private_operator():
     assert "Public Operator will not send it" in catalog
 
 
-def test_operator_install_assets_use_institutional_mark_and_cache_v030():
+def test_operator_install_assets_use_institutional_mark_and_cache_v031():
     icon = _read(ICON)
     sw = _read(SW)
 
@@ -3742,22 +4418,187 @@ def test_operator_install_assets_use_institutional_mark_and_cache_v030():
         icon,
         re.IGNORECASE,
     ) is None
-    assert "hub-optimus-operator-v0-30" in sw
+    assert "hub-optimus-operator-v0-33" in sw
     assert "./index.html" in sw
     assert "../assets/brand/hub-optimus-logo-lockup.png" in sw
     assert "./og.svg" in sw
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is required for service-worker validation")
-def test_operator_service_worker_refetches_v030_assets_and_deletes_older_versions():
-    sw = _read(SW)
-    smoke = r'''
+@pytest.mark.parametrize("scenario", ["legacy", "offline", "private"])
+def test_operator_service_worker_catalog_request_uses_current_atomic_claim_translations(scenario):
+    html = _read(INDEX)
+    script_url = re.search(r'<script src="(\./i18n\.v1\.js[^\"]*)"></script>', html)
+    assert script_url is not None
+    claim_keys = (
+        "claimDraftTitle claimDraftIntro claimDraftExcerpt claimDraftClaimLabel "
+        "claimDraftSourceSpan claimDraftAdd claimDraftRemove claimDraftOmit "
+        "claimDraftRestore claimDraftReview claimDraftPending claimDraftReviewed "
+        "claimDraftOmittedHeading claimDraftExact claimDraftParaphrase "
+        "claimDraftConfirm claimDraftRequired claimDraftValid claimDraftInvalid "
+        "claimDraftChanged claimDraftConfirmedWait claimDraftConfirmationRemovedWait "
+        "claimDraftAdvancedLocked msgClaimDraftConfirm"
+    ).split()
+    smoke = (
+        f"const source = {json.dumps(_read(SW))};\n"
+        f"const scriptUrl = {json.dumps(script_url.group(1))};\n"
+        f"const scenario = {json.dumps(scenario)};\n"
+        f"const claimKeys = {json.dumps(claim_keys)};\n"
+        + r'''
 const vm = require("node:vm");
-const source = process.env.SW_SOURCE;
+const fs = require("node:fs");
+const origin = scenario === "private" ? "https://api.huboptimus.dev" : "https://huboptimus.dev";
+const workerUrl = `${origin}/operator/sw.js`;
+const catalogUrl = new URL(scriptUrl, workerUrl).href;
+const unversionedUrl = new URL("./i18n.v1.js", workerUrl).href;
+const previousCatalogUrl = new URL("./i18n.v1.js?v=1.4.3", workerUrl).href;
+const currentSource = fs.readFileSync(process.argv[2], "utf8");
+const legacySource = 'globalThis.HUB_OPTIMUS_OPERATOR_I18N = {version: "1.3.2", supportedLocales: ["en"], messages: {en: {}}};';
+const previousSource = 'globalThis.HUB_OPTIMUS_OPERATOR_I18N = {version: "1.4.3", supportedLocales: ["zh-Hans"], messages: {"zh-Hans": {optionGithubIssue: "GitHub issue"}}};';
+const handlers = {};
+const stores = new Map();
+const networkRequests = [];
+let offline = false;
+let unregistered = false;
+let precachedCount = 0;
+const keyFor = (request) => new URL(typeof request === "string" ? request : request.url, workerUrl).href;
+async function network(request) {
+  if (offline) throw new Error("offline");
+  const url = keyFor(request);
+  networkRequests.push(url);
+  return new Response(new URL(url).pathname.endsWith("/i18n.v1.js") ? currentSource : "static asset");
+}
+async function openCache(name) {
+  if (!stores.has(name)) stores.set(name, new Map());
+  const entries = stores.get(name);
+  return {
+    async match(request) { return entries.get(keyFor(request))?.clone(); },
+    async put(request, response) { entries.set(keyFor(request), response.clone()); },
+    async addAll(requests) {
+      for (const request of requests) {
+        await this.put(request, await network(request));
+        precachedCount += 1;
+      }
+    }
+  };
+}
+const context = {
+  URL, Request, fetch: network,
+  caches: {
+    open: openCache,
+    async keys() { return [...stores.keys()]; },
+    async delete(name) { return stores.delete(name); },
+    async match(request) {
+      for (const entries of stores.values()) {
+        const response = entries.get(keyFor(request));
+        if (response) return response.clone();
+      }
+    }
+  },
+  self: {
+    location: {href: workerUrl, origin},
+    addEventListener(type, handler) { handlers[type] = handler; },
+    skipWaiting() {},
+    clients: {async claim() {}},
+    registration: {async unregister() { unregistered = true; }}
+  }
+};
+vm.createContext(context);
+const workerSource = scenario === "legacy"
+  ? source.replace("hub-optimus-operator-v0-33", "hub-optimus-operator-v0-32")
+      .replace("./i18n.v1.js?v=1.4.4", "./i18n.v1.js?v=1.4.3")
+  : source;
+vm.runInContext(workerSource, context, {filename: "sw.js"});
+async function lifecycle(type) {
+  let work;
+  handlers[type]({waitUntil(value) { work = value; }});
+  await work;
+}
+async function requestCatalog(url) {
+  let responsePromise;
+  handlers.fetch({request: new Request(url), respondWith(value) { responsePromise = value; }});
+  return responsePromise ? await responsePromise : null;
+}
+async function snapshot(response) {
+  const catalogContext = {globalThis: {}};
+  vm.createContext(catalogContext);
+  vm.runInContext(await response.text(), catalogContext, {filename: "served-i18n.v1.js"});
+  const catalog = catalogContext.globalThis.HUB_OPTIMUS_OPERATOR_I18N;
+  return {
+    version: catalog.version,
+    supportedLocales: [...catalog.supportedLocales],
+    githubIssueZhHans: catalog.messages["zh-Hans"]?.optionGithubIssue ?? null,
+    messages: Object.fromEntries(catalog.supportedLocales.map((locale) => [locale,
+      Object.fromEntries(claimKeys.map((key) => [key, catalog.messages[locale][key] ?? null]))
+    ]))
+  };
+}
+(async () => {
+  // The active older worker still serves cached catalog URLs while a new
+  // worker installs. Updated HTML must request a URL the older worker can fetch.
+  const activeCache = await openCache(vm.runInContext("CACHE_NAME", context));
+  await activeCache.put(unversionedUrl, new Response(legacySource));
+  let legacyVersion = null;
+  if (scenario === "legacy") {
+    await activeCache.put(previousCatalogUrl, new Response(previousSource));
+    legacyVersion = (await snapshot(await requestCatalog(unversionedUrl))).version;
+  } else {
+    await lifecycle("install");
+    if (scenario === "private") await lifecycle("activate");
+    offline = true;
+  }
+  const response = await requestCatalog(catalogUrl);
+  console.log(JSON.stringify({
+    legacyVersion,
+    catalog: response ? await snapshot(response) : null,
+    networkRequests,
+    precachedCount,
+    cacheCount: stores.size,
+    unregistered
+  }));
+})().catch((error) => { console.error(error); process.exitCode = 1; });
+'''
+    )
+    completed = subprocess.run(
+        [NODE, "-", str(OPERATOR_I18N)],
+        input=smoke, text=True, encoding="utf-8", capture_output=True, check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    result = json.loads(completed.stdout)
+    if scenario == "private":
+        assert result["catalog"] is None
+        assert result["networkRequests"] == []
+        assert result["precachedCount"] == 0
+        assert result["cacheCount"] == 0
+        assert result["unregistered"] is True
+        return
+    if scenario == "legacy":
+        assert result["legacyVersion"] == "1.3.2"
+    else:
+        assert result["precachedCount"] > 0
+    catalog = result["catalog"]
+    assert catalog["githubIssueZhHans"] == "GitHub 议题"
+    assert catalog["version"] == "1.4.4"
+    assert catalog["supportedLocales"] == ["en", "es", "de", "ru", "he", "zh-Hans"]
+    for locale, messages in catalog["messages"].items():
+        for key in claim_keys:
+            assert isinstance(messages[key], str) and messages[key].strip(), (locale, key)
+            assert messages[key] != key, (locale, key)
+            if locale != "en":
+                assert messages[key] != catalog["messages"]["en"][key], (locale, key)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for service-worker validation")
+def test_operator_service_worker_refetches_assets_and_deletes_older_versions():
+    sw = _read(SW)
+    smoke = f"const source = {json.dumps(sw)};\n" + r'''
+const vm = require("node:vm");
 const listeners = {};
 const cacheNames = new Set([
   "hub-optimus-operator-v0-26",
-  "hub-optimus-operator-v0-27"
+  "hub-optimus-operator-v0-27",
+  "hub-optimus-operator-v0-30",
+  "hub-optimus-operator-v0-32"
 ]);
 const installedRequests = [];
 const deleted = [];
@@ -3798,7 +4639,7 @@ vm.runInContext(source, context);
   let installWork;
   listeners.install({waitUntil(work) { installWork = work; }});
   await installWork;
-  if (!installedRequests.length) throw new Error("no v0-30 assets installed");
+  if (!installedRequests.length) throw new Error("no assets installed");
   if (installedRequests.some((request) => request.cache !== "reload")) {
     throw new Error("an install request can reuse stale HTTP-cache bytes");
   }
@@ -3807,14 +4648,17 @@ vm.runInContext(source, context);
   let activateWork;
   listeners.activate({waitUntil(work) { activateWork = work; }});
   await activateWork;
-  if (!deleted.includes("hub-optimus-operator-v0-27")) {
-    throw new Error("v0-27 cache was not deleted");
+  if (!deleted.includes("hub-optimus-operator-v0-30")) {
+    throw new Error("v0-30 cache was not deleted");
   }
   if (!deleted.includes("hub-optimus-operator-v0-27")) {
     throw new Error("v0-27 cache was not deleted");
   }
-  if (!cacheNames.has("hub-optimus-operator-v0-30")) {
-    throw new Error("v0-30 cache was not retained");
+  if (!deleted.includes("hub-optimus-operator-v0-32")) {
+    throw new Error("v0-32 cache with the previous catalog was not deleted");
+  }
+  if (!cacheNames.has("hub-optimus-operator-v0-33")) {
+    throw new Error("v0-33 cache was not retained");
   }
   if (claimCalls !== 1) throw new Error("updated worker did not claim clients");
 })().catch((error) => {
@@ -3825,10 +4669,10 @@ vm.runInContext(source, context);
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
-        env={"SW_SOURCE": sw},
+        env={**os.environ, "SW_SOURCE": sw},
     )
     assert completed.returncode == 0, completed.stderr
     assert "STATIC_ASSET_URLS.has(url.href)" in sw
@@ -3907,7 +4751,7 @@ globalThis.fetch = async () => {
     completed = subprocess.run(
         [NODE, "-"],
         input=smoke,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
@@ -4116,7 +4960,7 @@ if (renderResult() !== false || notices.at(-1) !== "advancedInvalidResultJson") 
 '''
     )
     completed = subprocess.run(
-        [NODE, "-"], input=smoke, text=True, capture_output=True, check=False
+        [NODE, "-"], input=smoke, text=True, encoding="utf-8", capture_output=True, check=False
     )
     assert completed.returncode == 0, completed.stderr
 
@@ -4153,19 +4997,20 @@ if (renderResult() !== false || notices.at(-1) !== "advancedInvalidResultJson") 
             + command.group(0)
             + "\nprocess.stdout.write(buildAnalyzeCommand());\n"
         ),
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
         check=False,
     )
     assert generated.returncode == 0, generated.stderr
-    shell_syntax = subprocess.run(
-        ["bash", "-n"],
-        input=generated.stdout,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert shell_syntax.returncode == 0, shell_syntax.stderr
+    if shutil.which("bash") is not None:
+        shell_syntax = subprocess.run(
+            ["bash", "-n"],
+            input=generated.stdout,
+            text=True, encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+        assert shell_syntax.returncode == 0, shell_syntax.stderr
     python_check = generated.stdout.split("python3 - <<'PY_CHECK'\n", 1)[1].rsplit(
         "\nPY_CHECK", 1
     )[0]
@@ -4180,8 +5025,8 @@ if (renderResult() !== false || notices.at(-1) !== "advancedInvalidResultJson") 
     }
     case_path.write_text(json.dumps(case_payload), encoding="utf-8")
     executable_check = python_check.replace(
-        "/tmp/hub-optimus-operator-case.json", str(case_path)
-    ).replace("/tmp/hub-optimus-operator-response.json", str(response_path))
+        "/tmp/hub-optimus-operator-case.json", case_path.as_posix()
+    ).replace("/tmp/hub-optimus-operator-response.json", response_path.as_posix())
 
     valid_result = {
         "case_id": "case-001",
@@ -4209,7 +5054,7 @@ if (renderResult() !== false || notices.at(-1) !== "advancedInvalidResultJson") 
         response_path.write_text(json.dumps(payload), encoding="utf-8")
         return subprocess.run(
             [sys.executable, "-c", executable_check],
-            text=True,
+            text=True, encoding="utf-8",
             capture_output=True,
             check=False,
         )

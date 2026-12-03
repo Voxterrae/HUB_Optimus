@@ -12,7 +12,21 @@
   <strong>Reality → Evidence → Inference → Narrative → Operational Signal</strong>
 </p>
 
-**Integrity-first diplomatic simulation workflow for evaluation, preventive mediation, and systemic learning.**
+**A human-governed platform for organizing evidence, preparing reviewable drafts,
+and developing connected tools.**
+
+HUB_Optimus combines a versioned methodology with tools at different stages of
+development: Operator, Browser, Search, connectors and experimental components.
+Start with a concrete use and its evidence; the catalogue states what each
+component implements and what still needs acceptance.
+
+**New to the project?** [Read the plain-language guide (ES)](docs/project/HUB_OPTIMUS_EXPLAINED.md),
+review [capabilities and first pilots](docs/project/CAPABILITIES_AND_PILOTS.md),
+or inspect [creations and ecosystem work](docs/project/ECOSYSTEM_CONTRIBUTIONS.md).
+The owner approved the guide and Operator-first pilot on 14 November 2026.
+The [reading collection](site/docs/index.html) retains the complete original
+documents and their sources; [publication and acceptance](docs/project/PUBLIC_READING_VALIDATION_20261114.md)
+are recorded separately.
 
 ## Founder, creator, ownership, and authority
 
@@ -50,30 +64,47 @@ verified-commit, pull-request, review, and owner-authority controls.
 
 > **Primary onboarding:** [EN](docs/00_start_here.md) · [ES](docs/es/00_start_here.md) · [DE](docs/de/00_start_here.md)
 >
-> **Translation status:** DE governance path translated · CA / FR / RU = progressive translation · HE / ZH = onboarding stubs, full translation pending
+> **Other entry points:** [CA](docs/ca/00_start_here.md) · [FR](docs/fr/00_start_here.md) · [RU](docs/ru/00_start_here.md) · [HE](docs/he/00_start_here.md) · [ZH-Hans](docs/zh/00_start_here.md)
+>
+> **Coverage:** ES/DE onboarding needs review; CA/FR/RU onboarding remains stub;
+> HE/ZH-Hans documentation is partial. Governance coverage differs by document.
+> These links do not certify complete translation or professional linguistic review.
+> See the [dated maturity record](docs/i18n/maturity.v1.json).
 >
 > Translation-policy authority:
 > [docs/context/STATUS.md](docs/context/STATUS.md)
 
-**Quick paths:**
-- 90 seconds: [EN](docs/00_start_here.md) · [ES](docs/es/00_start_here.md) · [DE](docs/de/00_start_here.md)
-- 20 minutes (canonical v1 ES): [v1_core/languages/es](v1_core/languages/es)
+**Paths by interest:**
+- Understand the project: [plain-language guide (ES)](docs/project/HUB_OPTIMUS_EXPLAINED.md)
+- Try a bounded workflow: [capabilities and pilots](docs/project/CAPABILITIES_AND_PILOTS.md)
+- Read the canonical v1 methodology: [Spanish source](v1_core/languages/es)
 - Hands-on: [Scenario Template](v1_core/workflow/04_scenario_template.md)
 
 ---
 
 ## What it is
 **HUB_Optimus** is developed in a publicly visible repository with restricted rights;
-contribution and use are governed by [IP_NOTICE.md](IP_NOTICE.md). It is designed to improve diplomatic outcomes through:
-- structured evaluation (incentives, verification, sequencing),
-- preventive, non-coercive mediation options,
-- iterative meta-learning from both failures and successes.
+contribution and use are governed by [IP_NOTICE.md](IP_NOTICE.md). Its methodology
+and tools support organizing sources, preparing structured drafts, examining
+uncertainty and keeping human review visible. The available prototypes each
+implement a narrower part of that workflow; integration and live deployment
+require their own evidence.
 
-It helps humans and institutions:
-- avoid repeating known historical failure patterns,
-- detect “false successes” before they escalate,
-- align incentives with medium/long-term stability,
-- operate rationally under time pressure and political noise.
+The early diplomatic work explored incentives, verification, sequencing and
+preventive mediation. It remains part of the project's history and methodology,
+alongside later tools for everyday document and technical workflows.
+
+The historical alpha of 25 December 2025 is tagged `v1.0.0-alpha` and contains
+the Kernel base declaration. The `v2.3.4` tag identifies the 14 June 2026
+source snapshot with the scenario simulator and the draft HERMES interface RFC.
+The automatic source downloads on the `v2.3.4` release page use the June tag.
+[December source](https://github.com/Voxterrae/HUB_Optimus/tree/1ae38d6b3c5ccdf681030c03999beabd3e08071d)
+· [June source](https://github.com/Voxterrae/HUB_Optimus/tree/70b62fd7d6e144c146569569d31e13a97702586b)
+· [Release provenance](https://github.com/Voxterrae/HUB_Optimus/issues/1786)
+
+Before publishing a product release, compare its intended version, proposed tag
+and title with the [release identity check](tools/check_release_identity.py).
+Run `python tools/check_release_identity.py --help` for the three inputs.
 
 ## What it is not
 - Not an authority.
@@ -84,7 +115,7 @@ It is a tool for **better judgment**.
 
 ---
 
-## Start in 60 seconds
+## Start here
 **New here?**
 - Start (EN): [docs/00_start_here.md](docs/00_start_here.md)
 - Empezar (ES): [docs/es/00_start_here.md](docs/es/00_start_here.md)
@@ -141,6 +172,27 @@ HUB_Optimus exists to **break that cycle** by evaluating scenarios **before** de
 > Language policy remains in `docs/context/STATUS.md`:
 > `v1_core/languages/es/` is canonical and `v1_core/languages/en/` is the
 > parity reference.
+
+---
+
+## Product entry points
+
+See the [product catalogue](products/README.md) for the reviewed source, maturity
+and execution boundaries, the [public portfolio](https://huboptimus.dev/), or open
+the component guide below.
+
+The [creations and contributions register](docs/project/CONTRIBUTIONS_REGISTER.md)
+links the repository history from its first commit and verified public work in
+other projects. Its dated coverage and pending reconciliation remain explicit.
+
+| Component | Where to start | Current scope |
+| --- | --- | --- |
+| Operator | [Open Operator](https://huboptimus.dev/operator/) · [Source](site/operator/) | Public browser prototype for preparing drafts from pasted source text. |
+| Optimus Browser | [Windows alpha](products/browser/windows/README.md) · [Web pilot guide](products/browser/web/README.md) | Native Windows alpha and a separate static web pilot. |
+| Optimus Search | [Local host guide](products/browser/search/README.md) | Device-local search with a finite index. Web search requires an operator-configured SearXNG instance. |
+| Device Bridge / HUB_Relay | [Device Bridge guide](products/device-bridge/README.md) · [Windows diagnostics](products/device-bridge/windows/bootstrap-inventory/README.md) | Experimental diagnostics and compatibility work. Relay activation remains blocked. |
+| Admin Gateway | [Module guide](products/admin-gateway/README.md) | Local Microsoft 365 administration reference API; defaults to dry run. |
+| Evidence Lab | [Package guide](products/evidence-lab/README.md) | Dataverse package with offline dry-run evidence. |
 
 ---
 

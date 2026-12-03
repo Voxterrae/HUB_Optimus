@@ -186,6 +186,7 @@ console.log(JSON.stringify({
         [NODE, "-", str(CATALOG)],
         input=script,
         text=True,
+        encoding="utf-8",
         capture_output=True,
         check=True,
     )
@@ -235,13 +236,23 @@ def test_operator_catalog_has_six_locale_parity_and_plain_text_values():
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is required for catalog validation")
+def test_simplified_chinese_github_issue_label_preserves_brand_and_localizes_type():
+    messages = _catalog_snapshot()["messages"]["zh-Hans"]
+    label = messages["optionGithubIssue"]
+    assert "GitHub" in label
+    assert re.search(r"[\u4e00-\u9fff]", label)
+    assert "issue" not in label.lower()
+    assert messages["optionGithubPr"] == "GitHub PR"
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is required for catalog validation")
 def test_operator_catalog_version_matches_locale_metadata_readme_and_cache():
     catalog = _catalog_snapshot()
     metadata = json.loads(_read(LOCALE_METADATA))
-    assert catalog["version"] == "1.4.2"
+    assert catalog["version"] == "1.4.4"
     assert metadata["manifest_version"] == catalog["version"]
     assert f'catalog version: `{catalog["version"]}`' in _read(LOCALE_README)
-    assert "hub-optimus-operator-v0-30" in _read(SW)
+    assert "hub-optimus-operator-v0-33" in _read(SW)
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is required for catalog validation")
@@ -285,7 +296,7 @@ def test_operator_advanced_catalog_rows_have_unique_keys():
 @pytest.mark.skipif(NODE is None, reason="Node.js is required for catalog validation")
 def test_future_learning_catalog_is_exact_localized_and_semantically_bounded():
     catalog = _catalog_snapshot()
-    assert catalog["version"] == "1.4.2"
+    assert catalog["version"] == "1.4.4"
     assert len(LEARNING_KEYS) == 91
 
     messages = catalog["messages"]
@@ -420,8 +431,8 @@ def test_localized_manifests_share_identity_match_metadata_and_allow_all_orienta
         assert "orientation" not in manifest
 
     sw = _read(SW)
-    assert "hub-optimus-operator-v0-30" in sw
-    assert '"./i18n.v1.js"' in sw
+    assert "hub-optimus-operator-v0-33" in sw
+    assert '"./i18n.v1.js?v=1.4.4"' in sw
     assert '"./claim-decomposition.v1.js"' in sw
     for locale in LOCALES:
         assert f'"./manifest.{locale}.webmanifest"' in sw
@@ -496,7 +507,7 @@ def test_hebrew_ui_preserves_rtl_while_source_and_technical_values_are_isolated(
     html = _read(INDEX)
     assert 'document.documentElement.dir = activeOperatorLanguage === "he" ? "rtl" : "ltr"' in html
     assert 'id="product_source_url"' in html and 'spellcheck="false" dir="ltr"' in html
-    assert 'id="product_source_text" name="source_text" dir="auto"' in html
+    assert 'id="product_source_text" dir="auto"' in html
     assert 'id="product_source_preview_text" dir="auto"' in html
     assert '<div class="grid advanced-body">' in html
     assert 'class="grid advanced-body" lang="en" dir="ltr"' not in html
@@ -570,10 +581,23 @@ for (const locale of operatorI18n.supportedLocales) {{
   }}
   for (const key of [
     "intakeModeControlled", "intakeRedirectCount", "intakeContentHtml",
-    "intakeSnapshotComplete", "intakeStatusRetrieved"
+    "intakeSnapshotComplete", "intakeStatusRetrieved", "cardAttributionRetrieved"
   ]) {{
     const expected = operatorTextFor(locale, key, {{count: 1}});
     if (!html.includes(expected)) throw new Error(`${{locale}} omitted ${{key}}`);
+  }}
+  const retrievedNotice = escapeHtml(opText("cardAttributionRetrieved"));
+  const urlNotice = escapeHtml(opText("cardAttributionPasted"));
+  for (const [mode, status, expectsUrlNotice] of [
+    ["operator-pasted-text", "operator-provided", false],
+    ["operator-pasted-text-with-url", "operator-attribution-unverified", true],
+    ["controlled-url", "error", false],
+    ["unknown", "unknown", false],
+  ]) {{
+    const card = intakeRecordCard({{mode, status}}, {{language: locale}});
+    if (card.includes(retrievedNotice) || card.includes(urlNotice) !== expectsUrlNotice) {{
+      throw new Error(`${{locale}}: incorrect attribution notice for ${{mode}} / ${{status}}`);
+    }}
   }}
   const triage = operationalSignalLabel("triage");
   if (triage !== operatorI18n.messages[locale].signalTriageLabel || triage === "triage") {{
@@ -692,7 +716,7 @@ def test_source_snapshot_is_keyboard_focusable_and_accessibly_described():
 def test_advanced_ui_is_localized_in_six_languages_and_technical_data_stays_ltr():
     html = _read(INDEX)
     catalog = _catalog_snapshot()
-    assert catalog["version"] == "1.4.2"
+    assert catalog["version"] == "1.4.4"
     advanced_keys = {
         key for key in catalog["messages"]["en"] if key.startswith("advanced")
     }

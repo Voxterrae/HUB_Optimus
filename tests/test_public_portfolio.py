@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,6 +26,19 @@ GEOJSON = SITE / "assets" / "geo" / "land-110m.geojson"
 GEOJSON_CHECKSUM = SITE / "assets" / "geo" / "land-110m.geojson.sha256"
 GEO_ATTRIBUTION = SITE / "assets" / "geo" / "README.md"
 PUBLIC_LOCALES = {"en", "es", "de", "ru", "he", "zh-Hans"}
+CATALOGUE_EVIDENCE_SHA = "6d3cf67469233d3177fc59dd76232df3e9774b73"
+
+DEVELOPMENT_COMPONENTS = {
+    "browser-windows": "early-implementation",
+    "browser-web-pilot": "browser-prototype",
+    "browser-linux": "issue-only",
+    "search": "implementation-present-deployment-unverified",
+    "device-bridge": "experimental-tooling",
+    "admin-gateway": "implementation-present-deployment-unverified",
+    "evidence-lab": "implementation-present-deployment-unverified",
+    "connect-xai-x": "early-implementation",
+    "global-graph": "issue-only",
+}
 
 
 class PublicPageParser(HTMLParser):
@@ -34,13 +47,24 @@ class PublicPageParser(HTMLParser):
         self.ids = set()
         self.duplicate_ids = set()
         self.local_references = []
+        self.anchors = []
+        self.script_sources = []
         self.i18n_keys = set()
         self.portfolio_statuses = {}
+        self.portfolio_sections = {}
+        self.portfolio_copy_keys = {}
+        self.portfolio_links = {}
+        self.section_stack = []
+        self.active_article = None
         self.future_statuses = []
         self.text_parts = []
 
     def handle_starttag(self, tag, attributes):
         attrs = dict(attributes)
+        if tag == "a" and attrs.get("href"):
+            self.anchors.append(attrs)
+        if tag == "script" and attrs.get("src"):
+            self.script_sources.append(attrs["src"])
         element_id = attrs.get("id")
         if element_id:
             if element_id in self.ids:
@@ -51,9 +75,22 @@ class PublicPageParser(HTMLParser):
             if attrs.get(attribute):
                 self.i18n_keys.add(attrs[attribute])
 
+        if tag == "section":
+            self.section_stack.append(attrs.get("id"))
         component = attrs.get("data-portfolio-component")
         if component:
+            assert component not in self.portfolio_statuses, component
             self.portfolio_statuses[component] = attrs.get("data-status")
+            self.portfolio_sections[component] = self.section_stack[-1]
+            self.portfolio_copy_keys[component] = set()
+            self.portfolio_links[component] = []
+            if tag == "article":
+                self.active_article = component
+        if self.active_article:
+            if tag == "p" and attrs.get("data-i18n"):
+                self.portfolio_copy_keys[self.active_article].add(attrs["data-i18n"])
+            if tag == "a":
+                self.portfolio_links[self.active_article].append(attrs)
 
         if tag == "a" and attrs.get("data-status"):
             self.future_statuses.append(attrs["data-status"])
@@ -65,6 +102,12 @@ class PublicPageParser(HTMLParser):
             reference = attrs.get("src")
         if reference:
             self.local_references.append(reference)
+
+    def handle_endtag(self, tag):
+        if tag == "section":
+            self.section_stack.pop()
+        if tag == "article":
+            self.active_article = None
 
     def handle_data(self, data):
         value = " ".join(data.split())
@@ -92,6 +135,8 @@ class DocumentRouteParser(HTMLParser):
                 self.duplicates.add(route_id)
             self.links[route_id] = {"attributes": attrs, "badge": "", "content": ""}
             self._active_route = route_id
+        elif tag == "h3" and self._active_route:
+            self.links[self._active_route]["heading_key"] = attrs.get("data-i18n")
         elif (
             tag == "small"
             and self._active_route
@@ -113,9 +158,9 @@ class DocumentRouteParser(HTMLParser):
             self._in_badge = False
 
 
-def parse_public_page():
+def parse_public_page(path=INDEX):
     parser = PublicPageParser()
-    parser.feed(INDEX.read_text(encoding="utf-8"))
+    parser.feed(path.read_text(encoding="utf-8"))
     return parser
 
 
@@ -494,6 +539,7 @@ class RouteLink extends Element {
 const localeCodes = ["es", "en", "de", "ru", "he", "zh-Hans"];
 const buttons = localeCodes.map((code) => new Element({"data-language": code}));
 const links = [
+  new RouteLink("products.catalogue", "Product catalogue on GitHub"),
   new RouteLink("core.canonical", "Canonical core"),
   new RouteLink("core.meta-learning", "Meta-learning workflow"),
   new RouteLink("status.policy", "Status policy"),
@@ -599,7 +645,7 @@ def test_public_javascript_syntax_and_translation_key_parity():
     source = APP.read_text(encoding="utf-8")
     dictionaries = extract_translation_dictionaries(source)
     assert set(dictionaries) == PUBLIC_LOCALES
-    assert len(dictionaries["en"]) == 165
+    assert len(dictionaries["en"]) == 211
     assert all(set(dictionary) == set(dictionaries["en"]) for dictionary in dictionaries.values())
     assert all(
         value.strip()
@@ -624,6 +670,18 @@ def test_public_javascript_syntax_and_translation_key_parity():
         for dictionary in not_found_dictionaries.values()
         for value in dictionary.values()
     )
+
+
+def test_enterprise_proposal_heading_changes_with_portfolio_language():
+    card = parse_document_route_markup().links["future.enterprise"]
+    key = card.get("heading_key")
+    assert key is not None
+
+    english = run_locale_dom_probe(APP, saved="en", key=key)["initial"]["text"]
+    assert english and english != "Enterprise"
+    for locale in PUBLIC_LOCALES - {"en"}:
+        translated = run_locale_dom_probe(APP, saved=locale, key=key)["initial"]["text"]
+        assert translated and translated not in {english, "Enterprise"}, locale
 
 
 def test_locale_selection_persistence_fallback_and_rtl_dom_behavior():
@@ -982,7 +1040,8 @@ def test_translation_review_metadata_and_termbase_are_versioned_and_linked():
     normalized_readme = " ".join(readme.split())
     html = INDEX.read_text(encoding="utf-8")
 
-    assert metadata["manifest_version"] == "1.4.2"
+    assert metadata["manifest_version"] == "1.4.4"
+    assert metadata["portfolio_revision"] == "2026-11-08"
     assert metadata["issue"] == 1750
     assert metadata["latest_audit_issue"] == 1834
     assert metadata["canonical_v1_language"] == "es"
@@ -995,7 +1054,7 @@ def test_translation_review_metadata_and_termbase_are_versioned_and_linked():
     assert set(operator_localization["advanced_audit_console_locales"]) == PUBLIC_LOCALES
     assert set(operator_localization["supported_locales"]) == PUBLIC_LOCALES
     assert "human" in operator_localization["review_status"]
-    assert metadata["portfolio_translation_key_count"] == 165
+    assert metadata["portfolio_translation_key_count"] == 211
     assert set(metadata["locales"]) == PUBLIC_LOCALES
     assert len(metadata["field_status"]) >= 10
     for record in metadata["locales"].values():
@@ -1026,12 +1085,21 @@ def test_translation_review_metadata_and_termbase_are_versioned_and_linked():
         assert all(
             field_status[locale] == audited_status
             for field_name, field_status in metadata["field_status"].items()
-            if field_name != "operator_advanced_audit_console"
+            if field_name not in {
+                "operator_advanced_audit_console", "development_products_and_labs_update",
+                "contributions_and_project_intelligence_update", "public_reading_entry_update",
+                "document_title_and_description", "method_and_operating_principles"
+            }
         )
-        assert (
-            metadata["field_status"]["operator_advanced_audit_console"][locale]
-            == "AI-assisted draft; named qualified human review required"
-        )
+        for field_name in (
+            "operator_advanced_audit_console", "development_products_and_labs_update",
+                "contributions_and_project_intelligence_update", "public_reading_entry_update",
+                "document_title_and_description", "method_and_operating_principles"
+        ):
+            assert (
+                metadata["field_status"][field_name][locale]
+                == "AI-assisted draft; named qualified human review required"
+            )
 
     assert all(
         record["named_reviewer"] is None
@@ -1122,7 +1190,7 @@ def test_en_es_de_capability_claims_preserve_maturity_and_clear_register():
             "operatorDisclosure": "does not execute the Semantic Engine",
             "intakeCopy": "Retrieved text is not verified evidence.",
             "truthNote": "Retrieval is not verification.",
-            "labsTruth": "currently empty",
+            "labsTruth": "does not certify the current contents",
             "boundariesLead": "cannot redefine it.",
             "enterpriseCopy": "No enterprise product or public service exists.",
             "postQuantumCopy": "No cryptographic implementation.",
@@ -1134,7 +1202,7 @@ def test_en_es_de_capability_claims_preserve_maturity_and_clear_register():
             "operatorDisclosure": "no ejecuta el Semantic Engine",
             "intakeCopy": "El texto recuperado no es evidencia verificada.",
             "truthNote": "Recuperar una fuente no equivale a verificarla.",
-            "labsTruth": "actualmente está vacío",
+            "labsTruth": "no certifica el contenido",
             "boundariesLead": "no redefinirlo.",
             "enterpriseCopy": "No existe ningún producto empresarial ni servicio público.",
             "postQuantumCopy": "Sin implementación criptográfica.",
@@ -1146,7 +1214,7 @@ def test_en_es_de_capability_claims_preserve_maturity_and_clear_register():
             "operatorDisclosure": "die Semantic Engine wird dabei nicht ausgeführt",
             "intakeCopy": "Abgerufener Text ist keine verifizierte Evidenz.",
             "truthNote": "Abruf ist keine Verifizierung.",
-            "labsTruth": "derzeit leer",
+            "labsTruth": "bestätigt weder den aktuellen Inhalt",
             "boundariesLead": "nicht neu definieren.",
             "enterpriseCopy": "weder ein Unternehmensprodukt noch einen öffentlichen Dienst",
             "postQuantumCopy": "Keine kryptografische Implementierung.",
@@ -1293,6 +1361,7 @@ def test_public_portfolio_matches_repository_maturity():
         "research": "experimental-tooling",
         "governance-intelligence": "active-ratified-protocol",
         "labs": "documented-incubation-surface",
+        **DEVELOPMENT_COMPONENTS,
     }
     assert parser.future_statuses == ["rfc-not-implemented"] * 3
 
@@ -1305,6 +1374,7 @@ def test_public_portfolio_matches_repository_maturity():
         "statusIntake": "Implementation present · deployment unverified",
         "statusResearch": "Experimental tooling",
         "statusGovernance": "Active · ratified protocol",
+        "statusIssueOnly": "Issue only · no merged implementation",
     }
     for key, value in no_javascript_status_copy.items():
         assert f'data-i18n="{key}">{value}</strong>' in html
@@ -1325,7 +1395,7 @@ def test_public_portfolio_matches_repository_maturity():
     text = parser.visible_text
     assert "It does not evaluate or score claims." in text
     assert "GitHub does not confirm a live deployment." in text
-    assert "Repository exists · no released artifacts" in text
+    assert "Documented incubation surface" in text
     assert "No cryptographic implementation." in text
     assert "It is not an authority, a prediction engine, or a replacement for diplomacy." in text
 
@@ -1343,6 +1413,97 @@ def test_public_portfolio_matches_repository_maturity():
     lowered_text = text.lower()
     for phrase in unsupported_phrases:
         assert phrase.lower() not in lowered_text
+
+
+
+def test_development_cards_keep_their_own_status_evidence_and_runtime_boundaries():
+    parser = parse_public_page()
+    html = INDEX.read_text(encoding="utf-8")
+    assert html.count('id="in-development"') == 1
+    assert 'id="in-development" aria-labelledby="development-title"' in html
+    assert 'id="development-title" data-i18n="developmentTitle"' in html
+    assert html.index('id="portfolio"') < html.index('id="in-development"') < html.index('id="labs"')
+    assert {key for key, section in parser.portfolio_sections.items() if section == "in-development"} == set(DEVELOPMENT_COMPONENTS)
+    assert all(parser.portfolio_sections[key] == "portfolio" for key in ("core", "simulator", "semantic-engine", "operator", "controlled-url-intake", "research", "governance-intelligence"))
+    assert parser.portfolio_sections["labs"] == "labs"
+
+    copy_keys = {
+        "browser-windows": {"windowsCopy"},
+        "browser-web-pilot": {"webPilotCopy", "webPilotLanguages"},
+        "browser-linux": {"linuxCopy"},
+        "search": {"searchCopy"},
+        "device-bridge": {"bridgeCopy"},
+        "admin-gateway": {"adminCopy"},
+        "evidence-lab": {"evidenceLabCopy"},
+        "connect-xai-x": {"connectCopy"},
+        "global-graph": {"graphCopy"},
+    }
+    sha = "7ca513eb16d12d77ba5f017c63109dab937c12b2"
+    github = "https://github.com/Voxterrae/HUB_Optimus"
+    evidence = {
+        "browser-windows": f"{github}/tree/{sha}/products/browser/windows",
+        "browser-web-pilot": f"{github}/tree/{sha}/products/browser/web",
+        "browser-linux": f"{github}/issues/2021",
+        "search": f"{github}/tree/{sha}/products/browser/search",
+        "device-bridge": f"{github}/tree/{sha}/products/device-bridge",
+        "admin-gateway": f"{github}/tree/c7a67a7af9e5067e27518d3a9bd8b56f99767acf/products/admin-gateway/src/optimus_admin_gateway",
+        "evidence-lab": f"{github}/tree/51327282170b9c0a6f769b8bd5ddc5c39572d6a4/products/evidence-lab",
+        "connect-xai-x": f"{github}/tree/bd7cfd3cf39e36d7a9f9c215cd5d47635d63cf41/hub_optimus/connect",
+        "global-graph": f"{github}/issues/1880",
+    }
+    for component in DEVELOPMENT_COMPONENTS:
+        assert parser.portfolio_copy_keys[component] == copy_keys[component]
+        links = parser.portfolio_links[component]
+        assert evidence[component] in {link["href"] for link in links}
+        for link in links:
+            href = link["href"]
+            if href == "./browser/":
+                assert component == "browser-web-pilot"
+                assert "hreflang" not in link
+            else:
+                assert re.fullmatch(
+                    re.escape(github) + r"/(?:issues/(?:1880|2021)|(?:blob|tree)/[0-9a-f]{40}/.+)",
+                    href,
+                ), href
+        assert not any("data-operator-route" in link for link in links)
+    # The existing pilot owns its language preference and uses a different locale set.
+    assert [link["href"] for link in parser.portfolio_links["browser-web-pilot"]].count("./browser/") == 1
+    assert "data-browser-route" not in html
+    app = APP.read_text(encoding="utf-8")
+    assert "wikipedia.org" not in app
+    assert "api/search" not in app
+
+
+def test_development_limits_are_localized_without_promoting_operational_capability():
+    dictionaries = extract_translation_dictionaries(APP.read_text(encoding="utf-8"))
+    keys = {
+        "developmentKicker", "developmentTitle", "developmentLead", "developmentLink",
+        "developmentReview", "productCatalogue", "productNavAria", "statusIssueOnly",
+        "windowsCopy", "webPilotCopy", "webPilotLanguages", "linuxCopy", "searchCopy",
+        "bridgeCopy", "adminCopy", "evidenceLabCopy", "connectCopy", "graphCopy",
+        "openWebPilot", "viewIssue", "inspectCatalogue", "inspectRelay",
+    }
+    # Each locale preserves the critical denial/pending boundary, rather than only a product name.
+    limits = {
+        "en": {"windowsCopy": ("exact revision tested", "Voice control and IoT are not implemented"), "webPilotCopy": ("explicitly submitted", "offline guarantee"), "linuxCopy": ("#2021 only", "No Linux implementation"), "searchCopy": ("finite eight-document", "acceptance remains blocked"), "bridgeCopy": ("activation remains blocked", "provenance is not established"), "adminCopy": ("execution disabled", "does not establish tenant authorization"), "evidenceLabCopy": ("offline package", "does not apply live metadata"), "connectCopy": ("default to disabled", "No credentials"), "graphCopy": ("issue only", "No implementation"), "developmentReview": ("drafts", "human linguistic review"), "labsTruth": ("does not certify", "separate repository")},
+        "es": {"windowsCopy": ("revisión exacta probada", "IoT no están implementados"), "webPilotCopy": ("forma explícita", "garantía de uso sin conexión"), "linuxCopy": ("issue #2021", "No hay una implementación"), "searchCopy": ("finito de ocho", "sigue bloqueada"), "bridgeCopy": ("activación de HUB_Relay sigue bloqueada", "no está establecida"), "adminCopy": ("ejecución real de la API deshabilitada", "no acredita autorización"), "evidenceLabCopy": ("sin conexión", "No aplica metadatos"), "connectCopy": ("deshabilitados por defecto", "No se habilitan credenciales"), "graphCopy": ("issue fundacional", "no contiene implementación"), "developmentReview": ("borradores", "humana cualificada"), "labsTruth": ("no certifica", "repositorio independiente")},
+        "de": {"windowsCopy": ("exakt geprüfte Revision", "IoT sind nicht implementiert"), "webPilotCopy": ("ausdrücklichen Absenden", "Offline-Garantie"), "linuxCopy": ("Issue #2021", "keine Linux-Implementierung"), "searchCopy": ("acht Dokumenten", "bleibt blockiert"), "bridgeCopy": ("Aktivierung von HUB_Relay bleibt gesperrt", "ist nicht belegt"), "adminCopy": ("API-Ausführung ist deaktiviert", "bestätigt weder Mandantenberechtigung"), "evidenceLabCopy": ("Offline-Paket", "keine Metadaten"), "connectCopy": ("standardmäßig deaktiviert", "Zugangsdaten"), "graphCopy": ("Grundlagen-Issue", "keine Implementierung"), "developmentReview": ("Entwürfe", "menschliche Sprachprüfung"), "labsTruth": ("bestätigt weder", "separaten Repositorys")},
+        "ru": {"windowsCopy": ("точной проверенной ревизии", "IoT не реализованы"), "webPilotCopy": ("явного запуска", "гарантию работы без сети"), "linuxCopy": ("issue #2021", "ещё не включена"), "searchCopy": ("восьми документов", "остаётся заблокированной"), "bridgeCopy": ("HUB_Relay заблокирована", "не установлено"), "adminCopy": ("API-операций отключено", "не подтверждает разрешение"), "evidenceLabCopy": ("Автономный пакет", "не выполняются"), "connectCopy": ("по умолчанию отключены", "Нет учётных данных"), "graphCopy": ("Только основополагающая issue", "отсутствуют"), "developmentReview": ("черновики", "проверка человеком"), "labsTruth": ("не подтверждает", "отдельного репозитория")},
+        "he": {"windowsCopy": ("הגרסה המדויקת שנבדקה", "IoT אינם ממומשים"), "webPilotCopy": ("הפעלה מפורשת", "הבטחת שימוש ללא חיבור"), "linuxCopy": ("#2021 בלבד", "טרם מוזג"), "searchCopy": ("שמונה מסמכים", "עדיין חסומה"), "bridgeCopy": ("HUB_Relay חסומה", "טרם הוכח"), "adminCopy": ("API אמיתיות מושבת", "אין בכך אישור"), "evidenceLabCopy": ("ללא חיבור", "אין החלה"), "connectCopy": ("מושבתים כברירת מחדל", "אין פרטי גישה"), "graphCopy": ("סוגיית יסוד בלבד", "אין מימוש"), "developmentReview": ("טיוטות", "אנושית מוסמכת"), "labsTruth": ("אינה מאשרת", "המאגר הנפרד")},
+        "zh-Hans": {"windowsCopy": ("经过测试的确切修订", "IoT 尚未实现"), "webPilotCopy": ("明确提交搜索", "离线使用保证"), "linuxCopy": ("#2021", "尚未合入"), "searchCopy": ("八篇文档", "验收仍被阻止"), "bridgeCopy": ("激活仍被阻止", "来源尚未确立"), "adminCopy": ("真实 API 操作仍被禁用", "不代表已获得"), "evidenceLabCopy": ("离线软件包", "未在真实环境"), "connectCopy": ("默认禁用", "没有凭据"), "graphCopy": ("仅有基础议题", "尚无实现"), "developmentReview": ("AI 辅助草稿", "合格人员"), "labsTruth": ("不证明", "独立仓库")},
+    }
+    assert set(limits) == PUBLIC_LOCALES
+    for locale, dictionary in dictionaries.items():
+        assert keys <= set(dictionary)
+        if locale != "en":
+            assert all(dictionary[key] != dictionaries["en"][key] for key in keys)
+        for key, markers in limits[locale].items():
+            assert all(marker in dictionary[key] for marker in markers), (locale, key)
+        assert all(code in dictionary["webPilotLanguages"] for code in ("ES", "CA", "EN", "DE", "FR", "RU"))
+        # The new text is actually selected by the existing locale switcher, including RTL.
+        probe = run_locale_dom_probe(APP, saved=locale, key="bridgeCopy")
+        assert probe["initial"]["text"] == dictionary["bridgeCopy"]
+        assert probe["initial"]["dir"] == ("rtl" if locale == "he" else "ltr")
 
 
 def test_public_internal_anchors_and_local_assets_resolve():
@@ -1396,10 +1557,72 @@ def test_repository_evidence_links_point_to_existing_paths():
     assert len(checked) >= 15
 
 
+def test_documentation_links_on_localized_pages_use_their_resolver():
+    origin = "https://huboptimus.dev/"
+    routes = resolve_document_routes()["resolved"]
+    destinations = {
+        urljoin(origin, result["en"]["href"]): route_id
+        for route_id, result in routes.items()
+    }
+    for page in (INDEX, NOT_FOUND, SITE / "operator" / "index.html"):
+        page_url = urljoin(origin, page.relative_to(SITE).as_posix())
+        parser = parse_public_page(page)
+        scripts = {urljoin(page_url, src) for src in parser.script_sources}
+        for anchor in parser.anchors:
+            href = urljoin(page_url, anchor["href"])
+            target = urlsplit(href)
+            path = unquote(target.path)
+            local = target.netloc == "huboptimus.dev"
+            context = (page.relative_to(SITE), anchor["href"])
+            reader_page = (
+                local
+                and (path == "/docs" or path.startswith("/docs/"))
+                and Path(path).suffix.lower() in {"", ".html"}
+            )
+            if reader_page:
+                assert "data-reader-route" in anchor, context
+                assert urljoin(origin, "app.js") in scripts, context
+                continue
+            repo = target.netloc == "github.com" and path.lower().startswith(
+                "/voxterrae/hub_optimus/"
+            )
+            prose = (local or repo) and path.lower().endswith(".md")
+            if href in destinations or prose:
+                route_id = anchor.get("data-document-route")
+                assert route_id and destinations.get(href) == route_id, context
+                assert urljoin(origin, "i18n/document-routes.v1.js") in scripts, context
+                assert urljoin(origin, "app.js") in scripts, context
+
+
+def test_catalogue_route_discloses_english_after_each_locale_change():
+    expected_badges = {
+        "en": "EN · source",
+        "es": "EN · alternativa",
+        "de": "EN · Fallback",
+        "ru": "EN · резерв",
+        "he": "EN · חלופה",
+        "zh-Hans": "EN · 回退",
+    }
+    for locale, badge in expected_badges.items():
+        route = run_document_route_dom_probe(saved="en", click=locale)["after"][
+            "products.catalogue"
+        ]
+        assert route["href"] == (
+            "https://github.com/Voxterrae/HUB_Optimus/blob/"
+            f"{CATALOGUE_EVIDENCE_SHA}/products/README.md"
+        )
+        assert route["hreflang"] == "en"
+        assert route["badge"] == badge
+        assert route["relation"] == ("source" if locale == "en" else "fallback")
+        assert route["maturity"] is None
+        assert route["aria"] is None
+
+
 def test_document_route_resolver_has_complete_explicit_locale_matrix():
     probe = resolve_document_routes()
     locales = PUBLIC_LOCALES
     expected_route_ids = {
+        "products.catalogue",
         "core.canonical",
         "core.meta-learning",
         "status.policy",
@@ -1497,7 +1720,12 @@ def test_document_route_resolver_has_complete_explicit_locale_matrix():
     for route_id, variants in resolved.items():
         for route in variants.values():
             if route["href"].startswith("https://github.com/"):
-                assert f"/{probe['evidenceSha']}/" in route["href"]
+                expected_sha = (
+                    CATALOGUE_EVIDENCE_SHA
+                    if route_id == "products.catalogue"
+                    else probe["evidenceSha"]
+                )
+                assert f"/{expected_sha}/" in route["href"]
                 assert "/main/" not in route["href"]
 
 
@@ -1568,11 +1796,18 @@ def test_document_route_targets_exist_in_the_pinned_git_tree():
                 continue
             checked.add(href)
             parts = urlsplit(href)
+            target_ref = evidence_sha
             if parts.netloc == "github.com":
                 match = github_target.match(parts.path)
                 assert match, href
-                assert match.group("ref") == evidence_sha
                 repository_path = unquote(match.group("path"))
+                target_ref = match.group("ref")
+                expected_sha = (
+                    CATALOGUE_EVIDENCE_SHA
+                    if repository_path == "products/README.md"
+                    else evidence_sha
+                )
+                assert target_ref == expected_sha
             else:
                 assert not parts.scheme and not parts.netloc, href
                 repository_path = (
@@ -1580,7 +1815,7 @@ def test_document_route_targets_exist_in_the_pinned_git_tree():
                 ).as_posix()
 
             target = subprocess.run(
-                ["git", "cat-file", "-e", f"{evidence_sha}:{repository_path}"],
+                ["git", "cat-file", "-e", f"{target_ref}:{repository_path}"],
                 cwd=ROOT,
                 check=False,
                 capture_output=True,
@@ -1589,7 +1824,7 @@ def test_document_route_targets_exist_in_the_pinned_git_tree():
             )
             assert target.returncode == 0, f"{href}: {target.stderr}"
 
-    assert len(checked) == 21
+    assert len(checked) == 22
 
 
 def test_document_route_markup_covers_map_and_matches_no_javascript_english():
@@ -1807,14 +2042,15 @@ def test_mobile_hero_keeps_brand_visible_and_prioritizes_operator():
         '<a class="button button-primary" href="./operator/?lang=en#product_intake" hreflang="en" '
         'data-operator-route data-i18n="tryOperator">Try Operator</a>'
     )
-    method_cta = (
-        '<a class="button button-secondary" href="#method" '
-        'data-i18n="howItWorks">How it works</a>'
+    reader_cta = (
+        '<a class="button button-secondary" href="./docs/index.html?lang=en" hreflang="es" '
+        'data-reader-route data-i18n="readGuide">Meet HUB_Optimus</a>'
     )
 
     assert operator_cta in html
-    assert method_cta in html
-    assert html.index(operator_cta) < html.index(method_cta)
+    assert reader_cta in html
+    assert html.index(operator_cta) < html.index(reader_cta)
+    assert '<a href="#method" data-i18n="navMethod">Method</a>' in html
     assert re.search(r"\.hero-copy\s*\{[^}]*min-width:\s*0;", css, re.DOTALL)
     assert re.search(r"\.hero h1\s*\{[^}]*max-width:\s*100%;", css, re.DOTALL)
     assert re.search(r"body\s*\{[^}]*overflow-wrap:\s*anywhere;", css, re.DOTALL)
