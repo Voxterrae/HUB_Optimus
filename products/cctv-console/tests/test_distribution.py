@@ -1,6 +1,7 @@
 """Distribution boundaries: no live data and no unconfigured credential I/O."""
 import os
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -9,6 +10,13 @@ import unittest
 ROOT = Path(__file__).resolve().parent.parent
 
 class DistributionTests(unittest.TestCase):
+    def test_home_distribution_keeps_evidence_and_excludes_unused_action_audit(self):
+        manifest = json.loads((ROOT / 'PACKAGE_MANIFEST.json').read_text(encoding='utf-8'))
+        paths = {entry['path'] for entry in manifest['files']}
+        self.assertIn('src/vox_cctv_evidence.py', paths)
+        self.assertIn('src/vox_home/registry.py', paths)
+        self.assertNotIn('src/vox_home/audit.py', paths)
+
     def test_partial_default_binding_does_not_open_a_socket(self):
         env = {key:value for key,value in os.environ.items() if not key.startswith('HUB_OPTIMUS_CCTV_')}
         env.update(PYTHONPATH=str(ROOT/'src'),HUB_OPTIMUS_CCTV_HOST='10.20.30.40',HUB_OPTIMUS_CCTV_SERIAL='synthetic')

@@ -60,8 +60,8 @@
     },
     {
       "path": "src/vox_cctv_native.py",
-      "sha256": "2af41d36896de8dd1fa98b69467eb787a207380b1161b22a041b91457c1911e0",
-      "size": 18076
+      "sha256": "d94a3f8c371667ca7fa107c07557a10074c0d830b295d4d89a400cfd39c0117a",
+      "size": 18242
     },
     {
       "path": "src/vox_cctv_photos.py",
@@ -75,8 +75,8 @@
     },
     {
       "path": "src/vox_cctv_sequences.py",
-      "sha256": "8e3dd93e6633e227f573be2c07a49d19f4af295cd47a1b14cb68e94352f4fe1d",
-      "size": 54990
+      "sha256": "7f021127d685123dac402a63971a04410c42861f217575088b68165c1e24beb5",
+      "size": 55120
     },
     {
       "path": "src/vox_cctv_video.py",
@@ -104,19 +104,14 @@
       "size": 9136
     },
     {
-      "path": "src/vox_home/audit.py",
-      "sha256": "4553f2f7401c8ce262a7d9b3a5152476c0578e40fbbb537ce4e16d98802d8747",
-      "size": 4657
-    },
-    {
       "path": "src/vox_home/contracts.py",
       "sha256": "dbaaa9d6a93f0cd856fc9691a356899af91907e7a6553c4ea769d96d466c104b",
       "size": 10947
     },
     {
       "path": "src/vox_home/facade.py",
-      "sha256": "f161a687eaa74131fd0bf1e660ce5087f7d8c1357083a1cf0e7798a811b5579b",
-      "size": 16319
+      "sha256": "b3d18836b5536844f761c5a47628c1dc25d629d94474e5cb82829bb189528132",
+      "size": 18295
     },
     {
       "path": "src/vox_home/host.py",
@@ -145,13 +140,13 @@
     },
     {
       "path": "tests/test_distribution.py",
-      "sha256": "d61cf99c6f18999b8b745ba6cfcfb26d8ff18ade516ba347530e331dd889adef",
-      "size": 2958
+      "sha256": "d66ef3bb58dd559c2b56b7d83b1f0bd8408419303f01926343dae4bcb6c2efc6",
+      "size": 3383
     },
     {
       "path": "tests/test_home_facade.py",
-      "sha256": "21b30838405545bec33da80cf078962195d850bb230745ea91297607656b9ad2",
-      "size": 23720
+      "sha256": "0ff3c8f4d1c3c185e733875bad9403511a1a5ce704e11220885247a858a2cfb0",
+      "size": 29092
     },
     {
       "path": "tests/test_public_configuration.py",
@@ -174,6 +169,11 @@
       "size": 19259
     },
     {
+      "path": "tests/test_vox_cctv_native_alarms.py",
+      "sha256": "a13d0f2322dfc90384fc4ffd70f44014a85c2049981509573b1557c9d51e6b2f",
+      "size": 4147
+    },
+    {
       "path": "tests/test_vox_cctv_photos.py",
       "sha256": "6ed96d1978e7ee0e400e566d87dab4b0a14a07701efc0b41fc8e9ca108cb885f",
       "size": 1402
@@ -185,8 +185,8 @@
     },
     {
       "path": "tests/test_vox_cctv_sequences.py",
-      "sha256": "6ffdc4e9301d78728a463fd57e353edc35584b5444199923948e224a11f28132",
-      "size": 28124
+      "sha256": "9b5d3ec2ee9292831c44497bf13f6faed674ee929dd7bddeef5c51173630f421",
+      "size": 31206
     },
     {
       "path": "tests/test_vox_cctv_ui.py",
