@@ -32,7 +32,7 @@ not priced like commodity self-service automation.
 | Vendor / source | Public pricing signal | Commercial implication |
 | --- | --- | --- |
 | [MuleSoft Automation](https://www.mulesoft.com/de/automation-pricing) | Starts at EUR 57,000/year; credits cover RPA/API/Composer usage | A serious enterprise automation layer can begin above EUR 50k/year before implementation |
-| [MuleSoft Anypoint pricing](https://www.mulesoft.com/anypoint-pricing) | Enterprise editions are quote-based; subscription capacity is measured by flows/messages, and API management by request/API volume | Base subscription plus metered capacity is standard |
+| [MuleSoft Anypoint pricing](https://www.salesforce.com/uk/mulesoft/anypoint-platform/pricing/) | Enterprise editions are quote-based; subscription capacity is measured by flows/messages, and API management by request/API volume | Base subscription plus metered capacity is standard |
 | [Workato self-service pricing](https://docs.workato.com/en/pricing/self-service/self-service) | USD 75–1,275/month for 2,500–50,000 monthly credits; direct enterprise pricing adds platform edition plus usage | Low-end self-service pricing is a floor, not an enterprise transformation price |
 | [Microsoft Power Apps licensing FAQ](https://learn.microsoft.com/en-us/power-platform/admin/powerapps-flow-licensing-faq) | Public anchors include USD 20/user/month and USD 5/user/app/month | Per-user and per-application licensing are established models |
 | [Microsoft Power Automate pricing](https://www.microsoft.com/en-us/power-platform/products/power-automate/pricing) | Public anchors include USD 15/user/month and USD 150/bot/month | Human seats and machine/process capacity can be priced separately |
