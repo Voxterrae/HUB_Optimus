@@ -1,5 +1,5 @@
 # Independent Windows lab, available on protected main after merge and run only by manual owner dispatch.
-# Related to #2229; source candidate #2232 is NOT integrated by this workflow.
+# Related to #2229; source candidate #2234 is NOT integrated by this workflow.
 name: Optimus .NET 11 isolated Windows lab
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         description: Confirm the exact reviewed candidate SHA
         type: string
         required: true
-        default: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
+        default: 'a4b7fd30f5493a23e9b471c87bd4454545faa5fd'
       gui:
         description: Attempt packaged GUI acceptance on the disposable desktop
         type: boolean
@@ -32,8 +32,8 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 30
     env:
-      OPTIMUS_SOURCE_COMMIT: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
-      OPTIMUS_SOURCE_TREE: '501893bf646ae726ab394e482022622aafd72213'
+      OPTIMUS_SOURCE_COMMIT: 'a4b7fd30f5493a23e9b471c87bd4454545faa5fd'
+      OPTIMUS_SOURCE_TREE: '7f39523bcf630d8c61e30d5c3ab78a6e1f82d099'
       OPTIMUS_REQUESTED_SOURCE: ${{ inputs.source_commit }}
       OPTIMUS_WORKFLOW_COMMIT: ${{ github.workflow_sha }}
       OPTIMUS_GUI_REQUESTED: ${{ inputs.gui }}
@@ -62,7 +62,7 @@ jobs:
       - name: Checkout the immutable candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: '8581d34ee9e3d1d336334b55e9b4a59722b45821'
+          ref: 'a4b7fd30f5493a23e9b471c87bd4454545faa5fd'
           persist-credentials: false
           fetch-depth: 1
       - name: Verify source and disposable VM preflight
