@@ -47,6 +47,18 @@ def test_selector_preserves_previous_profiles():
     assert digest(switch_body(profile) for profile in PREVIOUS) == PREVIOUS_SHA256
 
 
+def test_reviewed_source_pin():
+    workflow = yaml.load(WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+    steps = workflow["jobs"]["bootstrap-process"]["steps"]
+    validator = next(step["run"] for step in steps if step.get("id") == "candidate")
+    guard = validator.split("if ($env:TEST_SUITE -ceq 'relative-ntfs') {", 1)[1]
+    guard = guard.split("throw 'Relative NTFS requires the reviewed source and owner dispatch on main'", 1)[0]
+    reviewed_sha = "1f6beb0f761c48ff47668210f43e2e9b3940a14b"
+    assert guard.rstrip().endswith(f"$env:CANDIDATE_SHA -cne '{reviewed_sha}') {{")
+    contract = (ROOT / "docs" / "context" / "WORKFLOWS.md").read_text(encoding="utf-8")
+    assert f"`{reviewed_sha}`" in contract
+
+
 def relative_names():
     branch = switch_body("relative-ntfs")
     groups = []

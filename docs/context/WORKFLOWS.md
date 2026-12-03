@@ -178,7 +178,7 @@ powershell -ExecutionPolicy Bypass -File tools/trace_repo.ps1
   cleanup retains runner-disposal limits; no owner-device operation, service
   isolation, loaded-image provenance, enrollment or activation follows.
 - `relative-ntfs` under #2178 selects the reviewed #2219 source
-  `8eeb5a2e6c642ce9cb195c6a04707fc4588521b8` on a disposable Windows
+  `1f6beb0f761c48ff47668210f43e2e9b3940a14b` on a disposable Windows
   runner. The owner's manual dispatch on `main` checks out the validation
   helpers at the workflow SHA and the source at the pinned candidate SHA.
   The source checkout sits two levels below a fresh job directory. The

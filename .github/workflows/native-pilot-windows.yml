@@ -47,7 +47,7 @@ jobs:
           if ($env:TEST_SUITE -ceq 'relative-ntfs') {
             if ($env:GITHUB_REPOSITORY -cne 'Voxterrae/HUB_Optimus' -or $env:GITHUB_REF -cne 'refs/heads/main' -or
                 $env:ACTOR_ID -cne '249308740' -or $env:TRIGGERING_ACTOR -cne 'Voxterrae' -or
-                $env:CANDIDATE_SHA -cne '8eeb5a2e6c642ce9cb195c6a04707fc4588521b8') {
+                $env:CANDIDATE_SHA -cne '1f6beb0f761c48ff47668210f43e2e9b3940a14b') {
               throw 'Relative NTFS requires the reviewed source and owner dispatch on main'
             }
             # Fresh directory directly below this hosted job's workspace. Move refuses
