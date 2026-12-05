@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
+from tools.yaml_contract import safe_load
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +13,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "repo-health-summary.yml"
 
 
 def _workflow() -> dict:
-    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    return safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
 
 def _run_script() -> str:

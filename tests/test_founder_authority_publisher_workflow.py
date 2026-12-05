@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-import yaml
+from tools.yaml_contract import safe_load
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -10,7 +10,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "founder-authority-guard.yml"
 
 
 def workflow_jobs() -> dict[str, object]:
-    document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    document = safe_load(WORKFLOW.read_text(encoding="utf-8"))
     assert isinstance(document, dict)
     jobs = document.get("jobs")
     assert isinstance(jobs, dict)
@@ -103,7 +103,7 @@ def test_app_canary_pins_expected_identity_and_installation() -> None:
 
 
 def test_generic_workflow_token_cannot_write_check_runs() -> None:
-    document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    document = safe_load(WORKFLOW.read_text(encoding="utf-8"))
     permissions = document["permissions"]
     assert permissions == {
         "contents": "read", "issues": "read", "pull-requests": "read"
@@ -114,7 +114,7 @@ def test_generic_workflow_token_cannot_write_check_runs() -> None:
 
 
 def test_review_and_pull_request_events_have_independent_concurrency() -> None:
-    document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    document = safe_load(WORKFLOW.read_text(encoding="utf-8"))
     concurrency = document["concurrency"]
     assert concurrency["cancel-in-progress"] is True
     template = concurrency["group"]

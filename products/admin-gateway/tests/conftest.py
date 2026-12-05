@@ -13,7 +13,10 @@ os.environ.setdefault("OPTIMUS_ENTRA_TENANT_ID", "11111111-1111-4111-8111-111111
 # product suite isolated there; the product workflow installs this package and
 # executes every API and authentication test with its own dependency contract.
 PACKAGE_ROOT = Path(__file__).parents[1]
+REPO_ROOT = PACKAGE_ROOT.parents[1]
 SRC_ROOT = PACKAGE_ROOT / "src"
+# YAML contract helpers belong to repository tooling, not the gateway runtime.
+sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(SRC_ROOT))
 
 _REQUIRED_RUNTIME = ("fastapi", "httpx", "httpx2", "pydantic")

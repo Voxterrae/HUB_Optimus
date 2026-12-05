@@ -42,7 +42,7 @@ def test_runtime_and_development_dependencies_are_separate() -> None:
         "-r requirements.txt",
         "-r requirements-docs.txt",
         "pytest>=9.2.0,<10",
-        "PyYAML>=6.0.3,<7",
+        "PyYAML>=6.0.4,<7",
     ]
     assert all("pytest" not in requirement.lower() for requirement in runtime)
     assert _requirement_lines(AUTHORING_REQUIREMENTS) == [
@@ -164,7 +164,7 @@ def test_pyyaml_uses_yaml_import_and_pyyaml_distribution_metadata(
     monkeypatch.setattr(
         bootstrap.metadata,
         "version",
-        lambda name: distributions.append(name) or "6.0.3",
+        lambda name: distributions.append(name) or "6.0.4",
     )
 
     assert bootstrap.check_package("PyYAML")

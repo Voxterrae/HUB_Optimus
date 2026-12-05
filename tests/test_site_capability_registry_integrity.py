@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-import yaml
+from tools.yaml_contract import safe_load
 from jsonschema import Draft202012Validator, FormatChecker
 
 
@@ -70,7 +70,7 @@ def schema_errors(registry):
 
 
 def load_pages_workflow():
-    workflow = yaml.safe_load(PAGES_WORKFLOW_PATH.read_text(encoding="utf-8"))
+    workflow = safe_load(PAGES_WORKFLOW_PATH.read_text(encoding="utf-8"))
     assert isinstance(workflow, dict)
 
     # PyYAML follows YAML 1.1 and may parse the unquoted key `on` as True.

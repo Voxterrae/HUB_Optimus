@@ -250,8 +250,8 @@
     },
     {
       "path": "tests/conftest.py",
-      "sha256": "8c24e17c4656e12c881685abce51a5959785ad323b492c9e46214d7fba98849f",
-      "size": 1412
+      "sha256": "8a022ca948bf54c3aba5ff1799b0eaedd973aee07aa41983a157d59a96718144",
+      "size": 1562
     },
     {
       "path": "tests/test_api.py",
@@ -290,8 +290,8 @@
     },
     {
       "path": "tests/test_dataverse_schema_contract.py",
-      "sha256": "80feeb52772ec08ea69d14b54b01cf02ef461a5b6f3caf83dbc0521d365f4897",
-      "size": 10326
+      "sha256": "aed74cdaed9f9c482c0171e2b7421f9df0ecc88f0ca0915513d6a4c420d90680",
+      "size": 10346
     },
     {
       "path": "tests/test_dataverse_solution_baseline.py",
@@ -300,8 +300,8 @@
     },
     {
       "path": "tests/test_pac_bootstrap_safety.py",
-      "sha256": "ad1ff65f082c99fda1eb9846da1253f498c0cf35108d33df7ab695b471367b98",
-      "size": 4281
+      "sha256": "4ec006763be693cfe7be30c7f5de9b4064a7f5b9c970f8ef63ee95e476ebad25",
+      "size": 4306
     },
     {
       "path": "tests/test_package_manifest.py",
@@ -310,8 +310,8 @@
     },
     {
       "path": "tests/test_public_boundary.py",
-      "sha256": "cf5ca8ae03e4607c0788bdba016a19e73ecf9940cc266ea8b8c141ee60ab8d9f",
-      "size": 7163
+      "sha256": "1e5919a5f3b67ed6013b923041661727962fbe3b815735f5129091e3ff9305b5",
+      "size": 7188
     },
     {
       "path": "tests/test_runbook_safety.py",

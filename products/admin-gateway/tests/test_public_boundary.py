@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
 
-import yaml
+from tools.yaml_contract import safe_load
 from jsonschema import Draft202012Validator, FormatChecker
 
 
@@ -68,7 +68,7 @@ def test_custom_connector_is_tenant_bound_and_role_aware() -> None:
 
 
 def test_approval_signature_contract_matches_openapi_and_connector() -> None:
-    openapi = yaml.safe_load(
+    openapi = safe_load(
         (PACKAGE_ROOT / "openapi" / "optimus-admin-gateway.openapi.yaml").read_text(
             encoding="utf-8"
         )
