@@ -2,7 +2,7 @@
 from pathlib import Path
 import re
 
-import yaml
+from tools.yaml_contract import safe_load
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/optimus-public-pilot-smoke.yml'
@@ -11,7 +11,7 @@ APPROVED_PRODUCT = '91ce4863d756f429d8fcae19787e56d166d69b82'
 
 
 def workflow():
-    return yaml.safe_load(WORKFLOW.read_text(encoding='utf-8'))
+    return safe_load(WORKFLOW.read_text(encoding='utf-8'))
 
 
 def test_pilot_runs_only_exact_reviewed_product_and_requires_gui():

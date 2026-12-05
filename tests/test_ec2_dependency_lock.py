@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-import yaml
+from tools.yaml_contract import safe_load
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,7 +178,7 @@ def test_locked_validation_inventory_contains_declared_authoring_dependencies() 
 
 
 def test_locked_ci_certifies_two_reproducible_offline_environments() -> None:
-    workflow = yaml.safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
+    workflow = safe_load(CI_WORKFLOW.read_text(encoding="utf-8"))
     steps = workflow["jobs"]["ec2-locked-environment"]["steps"]
     script = next(
         step["run"]

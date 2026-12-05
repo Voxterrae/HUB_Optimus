@@ -1,6 +1,6 @@
 from pathlib import Path
 
-import yaml
+from tools.yaml_contract import safe_load
 
 
 PACKAGE_ROOT = Path(__file__).parents[1]
@@ -57,7 +57,7 @@ def test_approval_blueprint_targets_numeric_schema_contract_values() -> None:
         / "approval-flow.blueprint.yaml"
     )
     content = blueprint_path.read_text(encoding="utf-8")
-    blueprint = yaml.safe_load(content)
+    blueprint = safe_load(content)
 
     assert "table: opt_adminrequest" in content
     assert (

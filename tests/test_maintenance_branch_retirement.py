@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-import yaml
+from tools.yaml_contract import safe_load
 
 from tools import retire_maintenance_branches as retirement
 
@@ -957,7 +957,7 @@ def test_rest_and_git_inventory_disagreement_fails_before_push():
 
 
 def test_manual_workflow_defaults_read_only_and_merge_cannot_activate_it():
-    workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
+    workflow = safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
     triggers = workflow["on"]
     dispatch = triggers["workflow_dispatch"]
     jobs = workflow["jobs"]
@@ -999,7 +999,7 @@ def test_manual_workflow_uses_pinned_actions_and_trusted_main_guards():
     assert "secrets." not in text
     assert "cancel-in-progress: false" in text
 
-    workflow = yaml.safe_load(text)
+    workflow = safe_load(text)
     for job in workflow["jobs"].values():
         for step in job["steps"]:
             assert "${{ inputs." not in step.get("run", "")

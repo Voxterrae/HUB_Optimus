@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+from tools.yaml_contract import safe_load
 from jsonschema import Draft202012Validator
 
 
@@ -186,7 +186,7 @@ def test_deterministic_plan_is_current_non_applying_and_hash_bound() -> None:
 
 
 def test_approval_flow_uses_numeric_choice_values_and_exact_plan_digest() -> None:
-    flow = yaml.safe_load(FLOW_PATH.read_text(encoding="utf-8"))
+    flow = safe_load(FLOW_PATH.read_text(encoding="utf-8"))
     assert flow["trigger"]["table"] == "opt_adminrequest"
     assert flow["trigger"]["filter"] == (
         "opt_mutation eq true and opt_dryrun eq false and "
@@ -251,7 +251,7 @@ def test_api_and_connector_expose_the_alternate_key_safe_identifier_pattern() ->
             encoding="utf-8"
         )
     )
-    openapi = yaml.safe_load(
+    openapi = safe_load(
         (PACKAGE_ROOT / "openapi" / "optimus-admin-gateway.openapi.yaml").read_text(
             encoding="utf-8"
         )
