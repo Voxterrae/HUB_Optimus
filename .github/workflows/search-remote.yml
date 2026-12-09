@@ -54,6 +54,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/optimus-empty-nuget"
           dotnet restore tests/Optimus.Search.Tests/Optimus.Search.Tests.csproj --source "$RUNNER_TEMP/optimus-empty-nuget"
           dotnet restore remote/tests/Optimus.Search.Remote.Tests/Optimus.Search.Remote.Tests.csproj --source "$RUNNER_TEMP/optimus-empty-nuget"
+          dotnet restore tools/LocalIndexBridge/LocalIndexBridge.csproj --source "$RUNNER_TEMP/optimus-empty-nuget"
 
       - name: Run unchanged backend tests
         working-directory: products/browser/search
@@ -62,6 +63,14 @@ jobs:
       - name: Run remote HTTP and authentication tests
         working-directory: products/browser/search
         run: dotnet run --project remote/tests/Optimus.Search.Remote.Tests/Optimus.Search.Remote.Tests.csproj --no-restore --no-launch-profile --configuration Release
+
+      - name: Build and verify the local index bridge
+        shell: bash
+        working-directory: products/browser/search/tools/LocalIndexBridge
+        run: |
+          set -euo pipefail
+          dotnet build LocalIndexBridge.csproj --no-restore --configuration Release -m:1
+          python -m unittest -v bridge_checks
 
       - name: Run independent verifier and inert infrastructure checks
         shell: bash
