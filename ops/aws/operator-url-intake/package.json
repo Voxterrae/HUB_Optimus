@@ -24,12 +24,12 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1118.0",
-    "aws-cdk-lib": "^2.273.0",
+    "aws-cdk-lib": "^2.278.0",
     "constructs": "^10.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "aws-cdk": "2.1135.1",
+    "aws-cdk": "2.1149.0",
     "esbuild": "0.28.2",
     "expect": "30.5.2",
     "jest-mock": "30.5.2",
