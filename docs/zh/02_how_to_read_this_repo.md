@@ -14,7 +14,7 @@
 
 ## 想了解理论基础
 
-依次阅读内核的英文参考文本：[基本声明](../../v1_core/languages/en/01_base_declaracion.md)、[基础架构](../../v1_core/languages/en/02_arquitectura_base.md)、[工作流程](../../v1_core/languages/en/03_flujo_operativo.md)。这些文档阐述项目的基本原则；原则不会轻易改变。
+依次阅读内核的英文参考文本：[基本声明](../../v1_core/languages/en/01_base_declaracion.md)、[基础架构](../../v1_core/languages/en/02_arquitectura_base.md)、[工作流程](../../v1_core/languages/en/03_flujo_operativo.md)。这些文档确立项目不可轻易更动的原则。只有经过审慎决定，才会例外修改。
 
 ## 想贡献或参与审查
 
