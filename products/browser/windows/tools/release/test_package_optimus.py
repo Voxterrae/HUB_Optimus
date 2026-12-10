@@ -509,4 +509,205 @@ class PackagingTests(unittest.TestCase):
         write_utf8(self.bin/'LEEME.txt', 'misleading readme')
         self.assertNotEqual(self.run_cli().returncode,0)
 
+
+    def net11_fixture(self):
+        """Only synthetic payload pins change; actual path/content/runtime checks run."""
+        spec = importlib.util.spec_from_file_location('net11_packager', SCRIPT)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        runtime_bytes = {name: data + b'net11 fixture\n' for name, data in RUNTIME_FIXTURES.items()}
+        hashes = {name.casefold(): hashlib.sha256(data).hexdigest() for name, data in runtime_bytes.items()}
+        patcher = patch.object(module, 'NET11_RUNTIME_FILES', hashes, create=True)
+        patcher.start(); self.addCleanup(patcher.stop)
+        for name, data in runtime_bytes.items():
+            (self.bin/name).write_bytes(data)
+        for name in ('Optimus.runtimeconfig.json', 'Search/Optimus.SearchHost.runtimeconfig.json',
+                     'Diagnostics/Optimus.Windows.Smoke.runtimeconfig.json'):
+            config = json.loads((self.bin/name).read_bytes())
+            options = config['runtimeOptions']
+            options['tfm'] = options['tfm'].replace('net10.0', 'net11.0')
+            for framework in options['includedFrameworks']:
+                framework['version'] = '11.0.0'
+            write_utf8(self.bin/name, json.dumps(config))
+        notice_bytes = {name: b'Synthetic .NET 11 notice fixture; no vendor license.\n' for name in (
+            'NETCore.LICENSE.txt', 'NETCore.THIRD-PARTY-NOTICES.txt', 'WindowsDesktop.LICENSE.txt',
+            'ASPNetCore.LICENSE.txt', 'ASPNetCore.THIRD-PARTY-NOTICES.txt')}
+        notice_hashes = {'third-party/'+name: hashlib.sha256(data).hexdigest() for name, data in notice_bytes.items()}
+        patcher = patch.object(module, 'NET11_NOTICE_FILES', notice_hashes, create=True)
+        patcher.start(); self.addCleanup(patcher.stop)
+        for name, data in notice_bytes.items():
+            (self.bin/'third-party'/name).write_bytes(data)
+        return module, runtime_bytes
+
+    def call_profile_packager(self, module, profile='net11', mode='verify'):
+        args = ['--verify-publication', str(self.bin)] if mode == 'verify' else [
+            '--source-root', str(self.src), '--search-source-root', str(self.search),
+            '--binary-root', str(self.bin), '--output-dir', str(self.root/'out'),
+            '--metadata', str(self.meta)]
+        if profile is not None:
+            args += ['--runtime-profile', profile]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+            result = module.main(args)
+        return result, errors.getvalue()
+
+    def test_net11_requires_explicit_profile_and_accepts_both_cli_modes(self):
+        module, _ = self.net11_fixture()
+        (self.root/'out').mkdir()
+        prior=self.root/'out'/'Optimus_Browser_Windows_0.3.3_alpha.zip'
+        prior.write_bytes(b'previous .NET10 package sentinel')
+        for mode in ('verify', 'package'):
+            result, error = self.call_profile_packager(module, None, mode)
+            self.assertEqual(result, 1, error)
+            result, error = self.call_profile_packager(module, 'net11', mode)
+            self.assertEqual(result, 0, error)
+        artifact=self.root/'out'/'Optimus_Browser_Windows_0.3.3_alpha_net11.zip'
+        self.assertTrue(artifact.exists())
+        self.assertEqual(prior.read_bytes(),b'previous .NET10 package sentinel')
+        with zipfile.ZipFile(artifact) as archive:
+            validation=archive.read(PREFIX+'VALIDACION.md').decode('utf-8')
+            self.assertIn('net11',validation)
+            self.assertIn('11.0.0',validation)
+
+    def test_net11_rejects_mixed_framework_versions_shapes_and_tfms(self):
+        module, _ = self.net11_fixture()
+        for name in ('Optimus.runtimeconfig.json', 'Search/Optimus.SearchHost.runtimeconfig.json',
+                     'Diagnostics/Optimus.Windows.Smoke.runtimeconfig.json'):
+            target = self.bin/name; original = target.read_bytes()
+            config = json.loads(original)
+            variants = []
+            for version in ('10.0.14', '11.0.1'):
+                item = copy.deepcopy(config); item['runtimeOptions']['includedFrameworks'][0]['version'] = version
+                variants.append(item)
+            for tfm in ('net10.0', 'net11.0-invalid', 'net12.0'):
+                item = copy.deepcopy(config); item['runtimeOptions']['tfm'] = tfm; variants.append(item)
+            for addition in ({'name':'Microsoft.NETCore.App','version':'11.0.0'},
+                             {'name':'Unknown.Framework','version':'11.0.0'}):
+                item = copy.deepcopy(config); item['runtimeOptions']['includedFrameworks'].append(addition); variants.append(item)
+            item = copy.deepcopy(config); item['runtimeOptions']['framework'] = {'name':'Microsoft.NETCore.App','version':'11.0.0'}; variants.append(item)
+            item = copy.deepcopy(config); item['runtimeOptions']['frameworks'] = []; variants.append(item)
+            item = copy.deepcopy(config); item['runtimeOptions']['includedFrameworks'][0]['name'] = []; variants.append(item)
+            for index, variant in enumerate(variants):
+                with self.subTest(component=name, variant=index):
+                    write_utf8(target,json.dumps(variant))
+                    try:
+                        result,error = self.call_profile_packager(module)
+                        self.assertEqual(result,1,error)
+                        self.assertIn('runtimeconfig',error)
+                    finally:target.write_bytes(original)
+
+    def test_default_profile_rejects_mixed_net10_patches(self):
+        target = self.bin/'Optimus.runtimeconfig.json'
+        config = json.loads(target.read_bytes())
+        config['runtimeOptions']['includedFrameworks'][0]['version'] = '10.0.15'
+        write_utf8(target,json.dumps(config))
+        result = self.run_cli()
+        self.assertEqual(result.returncode,1,result.stderr)
+        self.assertIn('runtimeconfig',result.stderr)
+
+    def test_net11_search_runtime_tfm_is_portable_in_both_cli_modes(self):
+        module, _ = self.net11_fixture()
+        target = self.bin/'Search/Optimus.SearchHost.runtimeconfig.json'
+        original = target.read_bytes()
+        for tfm in ('net11.0-windows', 'net11.0-windows98765.4321'):
+            config = json.loads(original)
+            config['runtimeOptions']['tfm'] = tfm
+            write_utf8(target, json.dumps(config))
+            for mode in ('verify', 'package'):
+                with self.subTest(tfm=tfm, mode=mode):
+                    result, error = self.call_profile_packager(module, mode=mode)
+                    self.assertEqual(result, 1, error)
+                    self.assertIn('runtimeconfig', error)
+
+    def test_net11_windows_runtime_tfm_rejects_unreviewed_platform_versions(self):
+        module, _ = self.net11_fixture()
+        for name in ('Optimus.runtimeconfig.json', 'Diagnostics/Optimus.Windows.Smoke.runtimeconfig.json'):
+            target = self.bin/name
+            original = target.read_bytes()
+            config = json.loads(original)
+            config['runtimeOptions']['tfm'] = 'net11.0-windows98765.4321'
+            write_utf8(target, json.dumps(config))
+            try:
+                result, error = self.call_profile_packager(module)
+                self.assertEqual(result, 1, error)
+                self.assertIn('runtimeconfig', error)
+            finally:
+                target.write_bytes(original)
+
+    def test_profile_exception_is_never_union_of_runtime_versions(self):
+        module, runtime_bytes = self.net11_fixture()
+        old_hashes = {name.casefold(): hashlib.sha256(data).hexdigest() for name,data in RUNTIME_FIXTURES.items()}
+        with patch.object(module,'OFFICIAL_RUNTIME_FILES',old_hashes):
+            for name,data in RUNTIME_FIXTURES.items():
+                target=self.bin/name;target.write_bytes(data)
+                try:
+                    result,error=self.call_profile_packager(module)
+                    self.assertEqual(result,1,error)
+                    self.assertIn('Suspicious secret filename',error)
+                finally:target.write_bytes(runtime_bytes[name])
+
+    def test_net11_runtime_exception_keeps_privacy_and_scope_checks(self):
+        module,runtime_bytes=self.net11_fixture()
+        for name,data in runtime_bytes.items():
+            for wrong_name in (Path(name).name,'Search/nested/'+Path(name).name,'profiles/'+Path(name).name):
+                target=self.bin/wrong_name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(data)
+                try:
+                    result,error=self.call_profile_packager(module)
+                    self.assertEqual(result,1,error)
+                finally:
+                    target.unlink()
+                    while target.parent != self.bin and not any(target.parent.iterdir()):
+                        target=target.parent;target.rmdir()
+            target=self.bin/name;target.write_bytes(data+b'changed')
+            result,error=self.call_profile_packager(module);self.assertEqual(result,1,error);target.write_bytes(data)
+        for source in (self.src,self.search):
+            name=next(iter(runtime_bytes));self.track(name,runtime_bytes[name].decode(),source)
+            try:
+                result,error=self.call_profile_packager(module,mode='package')
+                self.assertEqual(result,1,error)
+                self.assertIn('Suspicious secret filename',error)
+            finally:
+                subprocess.run(['git','-C',str(source),'rm','--cached','--',name],check=True,capture_output=True)
+                (source/name).unlink()
+        # Even a pinned digest does not bypass content inspection.
+        name=next(iter(runtime_bytes));data=b'password='+b'x'*24
+        (self.bin/name).write_bytes(data)
+        with patch.dict(module.NET11_RUNTIME_FILES,{name.casefold():hashlib.sha256(data).hexdigest()}):
+            result,error=self.call_profile_packager(module)
+            self.assertEqual(result,1,error);self.assertIn('Potential credential content',error)
+
+    def test_net11_notices_require_exact_reviewed_bytes(self):
+        module,_=self.net11_fixture()
+        for name in module.NET11_NOTICE_FILES:
+            target=self.bin/name;original=target.read_bytes();target.write_bytes(b'old runtime notice')
+            try:
+                result,error=self.call_profile_packager(module)
+                self.assertEqual(result,1,error);self.assertIn('notice',error)
+            finally:target.write_bytes(original)
+
+    def test_net11_production_pins_match_verified_runtime_and_notice_bytes(self):
+        spec=importlib.util.spec_from_file_location('net11_production_pins',SCRIPT)
+        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        self.assertEqual(module.NET11_RUNTIME_FILES,{
+            'search/microsoft.aspnetcore.authentication.bearertoken.dll':'73e26d6e47a415ae87c087e2d2aaa188535bb215d972b3d619d7b285082c88a0',
+            'search/microsoft.extensions.configuration.usersecrets.dll':'58a03642197353d21f5c120790c7a0d9b5bf5c7f9dd4e0d4d58f83b6095d8aef',
+        })
+        notices=SCRIPT.parents[2]/'docs/third-party/net11'
+        for name,digest in module.NET11_NOTICE_FILES.items():
+            notice=notices/Path(name).name
+            self.assertEqual(hashlib.sha256(notice.read_bytes()).hexdigest(),digest)
+            # Git checkout must retain the official bytes, including CRLF notices.
+            raw=subprocess.check_output(['git','hash-object','--no-filters',str(notice)],text=True).strip()
+            filtered=subprocess.check_output(['git','hash-object','--path='+str(notice),str(notice)],text=True).strip()
+            self.assertEqual(raw,filtered)
+
+    def test_net11_gateway_source_guard_stays_closed(self):
+        module,_=self.net11_fixture()
+        self.track('providers/brave/gateway/Program.cs','// separate gateway\n',self.search)
+        result,error=self.call_profile_packager(module,mode='package')
+        self.assertEqual(result,1,error);self.assertIn('Gateway source directory refused',error)
+
+    def test_unknown_runtime_profile_is_rejected(self):
+        result=subprocess.run([sys.executable,str(SCRIPT),'--verify-publication',str(self.bin),
+                               '--runtime-profile','net12'],capture_output=True,text=True)
+        self.assertEqual(result.returncode,2,result.stderr)
+
 if __name__ == '__main__': unittest.main()
