@@ -12,4 +12,6 @@
 
 你刚刚评估了激励、核实与长期稳定性，而未依赖预测或权威判断。
 
+**这正是 HUB_Optimus 的核心。**
+
 接下来可阅读内核的英文参考文本：[基本声明](../../v1_core/languages/en/01_base_declaracion.md)、[基础架构](../../v1_core/languages/en/02_arquitectura_base.md)、[工作流程](../../v1_core/languages/en/03_flujo_operativo.md)。如想贡献，先读[贡献指南](../../CONTRIBUTING.md)，再按模板提交一个新情景。
