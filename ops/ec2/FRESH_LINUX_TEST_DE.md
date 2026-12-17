@@ -25,9 +25,15 @@ Ende entfernt.
 
 ## Erwartetes Ergebnis
 
-Die letzte Zeile muss `PASS fresh Linux release <SHA>` lauten. Die Validierung
-muss ohne Fehler, übersprungene Tests oder zurückgebliebene Prozesse enden.
-Die beiden Statusdateien müssen übereinstimmen. Geprüft werden außerdem
+Die letzte Zeile unterscheidet zwei Ergebnisse.
+
+- `PASS fresh Linux release <SHA>` bestätigt den Start ohne übersprungene Tests.
+- `DEPLOY_OK <SHA> | PARTIAL TEST COVERAGE | skipped=N` bestätigt den Start
+  mit eingeschränkter Testabdeckung. Ohne PowerShell oder privilegierte
+  Testumgebung können einzelne Prüfungen entfallen. Sie zählen nicht als bestanden.
+
+Fehler oder verbliebene Prozesse blockieren die Freigabe. Die beiden
+Statusdateien müssen übereinstimmen. Geprüft werden außerdem
 `/health`, die geladene und konfigurierte Revision unter `/status`, eine
 echte Analyse mit `run_id` sowie der unveränderte Quellbaum nach dem Start.
 

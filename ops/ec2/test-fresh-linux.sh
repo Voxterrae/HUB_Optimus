@@ -44,9 +44,10 @@ test "$(git -C "$release" rev-parse HEAD)" = "$sha"
 cmp "$release/.hub-deployment/RELEASE_STATE" "$state"
 grep -Fx "commit=$sha" "$state"
 grep -Fx 'validation_failed=0' "$state"
-grep -Fx 'validation_skipped=0' "$state"
 grep -Fx 'validation_descendants=0' "$state"
-grep -E '^validation_(collected|terminal|passed)=' "$state"
+grep -E '^validation_(collected|terminal|passed|skipped)=' "$state"
+skipped="$(sed -n 's/^validation_skipped=//p' "$state")"
+[[ "$skipped" =~ ^[0-9]+$ ]]
 
 # Only install a second launcher on this new, short-lived test host.
 install -m 0755 "$release/ops/ec2/hub-core.sh" "$root/shared/bin/hub-core"
@@ -54,7 +55,7 @@ install -m 0755 "$release/ops/ec2/hub-core.sh" "$root/shared/bin/hub-core"
 api_pid=$!
 trap 'kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true' EXIT
 url=http://127.0.0.1:8080
-curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 "$url/health" \
+curl -fs --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 "$url/health" \
   | jq -e '.status == "ok"'
 curl -fsS --max-time 10 "$url/status" | jq -e --arg sha "$sha" \
   '.running_commit == $sha and .configured_current_commit == $sha'
@@ -63,6 +64,10 @@ curl -fsS --max-time 60 -H 'Content-Type: application/json' \
   | jq -er 'select(.status == "ok") | .run_id | strings | select(length > 0)'
 /usr/bin/python3 -I tools/ops/ec2/verify-release-worktree.py "$release" "$sha" \
   --allow-generated .venv --allow-generated .hub-deployment
-echo "PASS fresh Linux release $sha"
+if [[ "$skipped" = 0 ]]; then
+  echo "PASS fresh Linux release $sha"
+else
+  echo "DEPLOY_OK $sha | PARTIAL TEST COVERAGE | skipped=$skipped"
+fi
 LAB
 CONTAINER
