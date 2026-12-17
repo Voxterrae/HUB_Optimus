@@ -942,6 +942,56 @@ def _install_manifest_barrier(
     )
 
 
+@pytest.mark.parametrize("missing", [False, True])
+def test_clean_deploy_requires_reader_history_before_publication(
+    tmp_path: Path, missing: bool,
+) -> None:
+    source = tmp_path / "source"
+    ancestor, _ = _source_repository(source)
+    reader = source / "tests" / "test_public_site_links_and_contrast.py"
+    reader.parent.mkdir()
+    reader.touch()
+    _git(source, "add", "tests")
+    _git(source, "commit", "-qm", "add public reader checks")
+    selected = _git(source, "rev-parse", "HEAD")
+
+    # Give this offline origin its own two commits outside the selected history.
+    deploy, _ = _deploy_fixture(tmp_path)
+    script = deploy.read_text(encoding="utf-8")
+    pins = []
+    for index, original in enumerate((
+        "53b7a841e028592ca81fb43d04d15a2b017bbd78",
+        "b8a940d1201cc00465909aa8be9dd77163389c95",
+    )):
+        pin = _git(source, "commit-tree", "HEAD^{tree}", "-m", f"evidence {index}")
+        _git(source, "update-ref", f"refs/heads/evidence-{index}", pin)
+        assert original in script
+        script = script.replace(original, "f" * 40 if missing and index == 1 else pin)
+        pins.append(pin)
+    deploy.write_text(script, encoding="utf-8")
+    app = tmp_path / "app"
+    env = _deploy_env(app, source)
+    result = _run(
+        ["bash", "-c", 'umask 0002; exec "$@"', "deploy", deploy, selected],
+        env=env,
+    )
+    if missing:
+        assert result.returncode != 0
+        assert "Cannot fetch required reader evidence commit" in result.stderr
+        assert not os.path.lexists(app / "current")
+        assert not (app / "shared" / "RELEASE_STATE").exists()
+        assert not (app / "shared" / "bin" / "hub-api").exists()
+        return
+    assert result.returncode == 0, result.stderr
+    release = (app / "current").resolve()
+    assert _git(release, "rev-parse", "HEAD") == selected
+    assert _git(release, "rev-parse", "FETCH_HEAD") == selected
+    assert _git(release, "rev-parse", "--is-shallow-repository") == "false"
+    for commit in (ancestor, *pins):
+        assert _git(release, "cat-file", "-t", commit) == "commit"
+    assert (release / ".git").stat().st_mode & 0o022 == 0
+
+
 def test_deploy_is_ref_bound_records_validation_and_rolls_back(
     tmp_path: Path,
 ) -> None:

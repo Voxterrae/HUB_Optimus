@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Do not let a collaborative login umask make new release files writable by
+# other users. Preserve any stricter restrictions set by the caller.
+umask go-w
+
 APP_ROOT="${HUB_OPTIMUS_APP_ROOT:-/opt/hub-optimus}"
 REPO_URL="${HUB_OPTIMUS_REPO_URL:-https://github.com/Voxterrae/HUB_Optimus.git}"
 DEPLOY_REF="${1:-}"
@@ -623,7 +627,9 @@ echo "[deploy] Release: $RELEASE_ID"
 echo "[deploy] Fetching explicit selected ref"
 git init --quiet "$RELEASE_DIR"
 git -C "$RELEASE_DIR" remote add origin "$REPO_URL"
-git -C "$RELEASE_DIR" fetch --quiet --depth 1 origin "$FETCH_REF"
+# The validation suite checks the contribution graph and legacy launchers.
+# Fetch the selected ref and its ancestry, without following unrelated tags.
+git -C "$RELEASE_DIR" fetch --quiet --no-tags origin "$FETCH_REF"
 
 RESOLVED_COMMIT="$(
   git -C "$RELEASE_DIR" rev-parse --verify 'FETCH_HEAD^{commit}'
@@ -652,6 +658,26 @@ INITIAL_SOURCE_TREE_SHA256="$(
 )" || fail "Initial source-tree evidence is invalid."
 [[ "$INITIAL_SOURCE_TREE_SHA256" =~ ^[0-9a-f]{64}$ ]] \
   || fail "Initial source-tree digest is invalid."
+
+# The public reader links to two reviewed commits outside main's ancestry.
+# Older releases without the reader do not need these objects. Keep FETCH_HEAD
+# bound to the selected ref and never substitute a different remote or revision.
+if [ -f "$RELEASE_DIR/tests/test_public_site_links_and_contrast.py" ]; then
+  [ "$(git -C "$RELEASE_DIR" rev-parse --is-shallow-repository)" = false ] \
+    || fail "Release validation requires a complete history for the selected ref."
+  for evidence_commit in \
+    53b7a841e028592ca81fb43d04d15a2b017bbd78 \
+    b8a940d1201cc00465909aa8be9dd77163389c95; do
+    if ! git -C "$RELEASE_DIR" cat-file -e "$evidence_commit" 2>/dev/null; then
+      git -C "$RELEASE_DIR" fetch --quiet --no-tags --no-write-fetch-head \
+        origin "$evidence_commit" \
+        || fail "Cannot fetch required reader evidence commit: $evidence_commit"
+    fi
+    [ "$(git -C "$RELEASE_DIR" cat-file -t "$evidence_commit")" = commit ] \
+      || fail "Invalid reader evidence commit: $evidence_commit"
+  done
+fi
+
 CANDIDATE_SOURCE_TREE_TOOL="$RELEASE_DIR/ops/ec2/verify-release-worktree.py"
 CANDIDATE_VALIDATION_RUNNER="$RELEASE_DIR/ops/ec2/run-release-validation.py"
 [ -f "$CANDIDATE_SOURCE_TREE_TOOL" ] && [ ! -L "$CANDIDATE_SOURCE_TREE_TOOL" ] \
