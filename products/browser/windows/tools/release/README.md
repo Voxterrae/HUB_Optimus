@@ -56,7 +56,7 @@ Después importar la ayuda con el host ejecutado desde fuentes (no ejecutar un P
 dotnet run --project ../search/src/Optimus.Search/Optimus.Search.csproj -c Release -- index --input "$PWD/../search/catalog/optimus-help.json" --output /ruta/a/publish-win-x64/Search/index.json
 ```
 
-Después copiar `scripts/Test-OptimusWindows.ps1` y `docs/GUIA_0_3_3.md` al raíz de publicación, `docs/third-party/` como `third-party/`, `../search/README.md` a `Search/README.md` y los documentos Search `PROTOCOL.md`, `VALIDATION.md`, `AI_GOVERNANCE_REVIEW.md` a `Search/docs/`. Puede incluirse `PILOTO.md` como lista histórica, sin presentarlo como aceptación 0.3. No copiar directorios de perfiles, tokens, catálogos privados, logs, informes QA ni herramientas de compilación.
+Para el perfil predeterminado .NET 10, después copiar `scripts/Test-OptimusWindows.ps1` y `docs/GUIA_0_3_3.md` al raíz de publicación, los archivos del nivel raíz de `docs/third-party/` como `third-party/` (sin el subdirectorio `net11`), `../search/README.md` a `Search/README.md` y los documentos Search `PROTOCOL.md`, `VALIDATION.md`, `AI_GOVERNANCE_REVIEW.md` a `Search/docs/`. Puede incluirse `PILOTO.md` como lista histórica, sin presentarlo como aceptación 0.3. No copiar directorios de perfiles, tokens, catálogos privados, logs, informes QA ni herramientas de compilación.
 
 ```sh
 python3 tools/release/package_optimus.py --verify-publication /ruta/a/publish-win-x64
@@ -87,7 +87,7 @@ El operador debe aportar evidencia verdadera. El empaquetador no comprueba que l
 ## Rechazos e integridad
 
 - Exige apphosts `Optimus.exe`, `Search/Optimus.SearchHost.exe` y `Diagnostics/Optimus.Windows.Smoke.exe` con firma PE AMD64. Exige DLL, deps.json y runtimeconfig de los tres, coreclr/hostpolicy/System.Private.CoreLib en los tres directorios, PresentationFramework, WebView2 Core y ensamblados ASP.NET/Kestrel. No impone AMD64 a ensamblados administrados AnyCPU.
-- Los tres runtimeconfig deben declarar .NET 10 autocontenido mediante includedFrameworks: NETCore más WindowsDesktop o ASP.NET Core según el ejecutable; rechaza framework/frameworks dependientes de runtime instalado. Es una comprobación estructural mínima, no certificación funcional del runtime completo.
+- Los tres runtimeconfig deben declarar el perfil seleccionado mediante includedFrameworks: exactamente NETCore más WindowsDesktop o ASP.NET Core según el ejecutable. `net10` exige 10.0.14 en los tres componentes y `net11` exige 11.0.0. Rechaza mezclas de parches o versiones, duplicados, frameworks adicionales y framework/frameworks dependientes de runtime instalado. Es una comprobación estructural mínima, no certificación funcional del runtime completo.
 - Exige guía, documentación Search y los siete avisos .NET/WPF/WebView2/ASP.NET. Los avisos ASP.NET comprometidos son bytes oficiales v10.0.14; Build y el empaquetador fallan si el host publicado usa otra versión hasta actualizar avisos/procedencia y la validación de versión. Ver [procedencia](../../docs/third-party/ASPNetCore.PROVENANCE.md).
 - Solo selecciona nombres Git de ambas fuentes; omite `.git`, `.superpowers`, bin, obj, artifacts, tooling, __pycache__, .pytest_cache, QA y TestResults. En la publicación rechaza esos directorios en vez de omitirlos. No incorpora el gateway externo.
 - Rechaza archivos vacíos, symlinks en cualquier componente, traversal, rutas absolutas/incompatibles con Windows, colisiones sin distinción de mayúsculas y entradas binarias que intenten reemplazar documentos generados o Source/.
@@ -110,3 +110,66 @@ python3 -m unittest discover -s tools/release -v
 Repositorios Git temporales y PE sintéticos no ejecutables ejercitan la CLI real, selección de dos fuentes, rechazo de host/runtime/avisos/documentación ausentes, privacidad, arquitectura, reproducibilidad e integridad. Nunca se ejecutan los PE sintéticos.
 
 Los tests portables de las dos DLL usan payloads sintéticos conocidos y sustituyen los hashes solo dentro del test, llamando a la CLI en el mismo proceso. Verifican aceptación exacta en ambos modos, rechazo al cambiar bytes/rutas, protección de ambas fuentes, archivos privados, symlinks, archivos vacíos y contenido secreto. Otra prueba fija los dos hashes oficiales; la validación de una publicación real usa los bytes y hashes de producción sin sustituciones. No se versionan DLL de prueba.
+
+## Perfil .NET 11 optativo (#2229)
+
+La opción predeterminada sigue siendo `net10`: SDK10.0.403, runtime10.0.14 y
+las excepciones DLL existentes. La comprobación de versiones ahora exige el
+mismo parche10.0.14 en los tres componentes; ya no acepta una mezcla de parches
+NETCore/Desktop con ASP.NET10.0.14. El experimento SDK10.0.404/runtime10.0.15
+es un candidato de mantenimiento aparte y requiere su propia revisión.
+
+Para preparar únicamente la publicación autocontenida .NET11, desde Windows
+con PowerShell7, ambos SDK instalados y la fuente revisada:
+
+```powershell
+./scripts/Build-Optimus.ps1 -RuntimeProfile net11
+./scripts/Verify-Optimus.ps1 -RuntimeProfile net11
+```
+
+El selector `../search/ci/net11/global.json` fija SDK11.0.100 y desactiva
+roll-forward. Las ejecuciones usan ese directorio de trabajo y proyectos por
+ruta absoluta; `-p:OptimusUseNet11=true` llega a pruebas, publicaciones e
+importación de ayuda. Los tres apphosts fijan `RuntimeFrameworkVersion=11.0.0`
+y desactivan la selección del parche más reciente.
+
+`net10` conserva `artifacts/win-x64`; `net11` usa `artifacts/win-x64-net11`.
+Build rechaza una salida existente, la conserva y no borra el árbol anterior.
+Una ejecución fallida deja su salida parcial para revisión. El verificador
+conserva cobertura completa de `BUILD-SHA256SUMS.txt`; ninguna de estas
+operaciones instala o ejecuta los apphosts publicados. Los scripts PowerShell
+requieren su propia ejecución real, distinta de pruebas Python o compilación
+cruzada.
+
+La verificación independiente debe indicar el mismo perfil:
+
+```sh
+python3 tools/release/package_optimus.py --verify-publication /ruta/a/publish-win-x64-net11 --runtime-profile net11
+```
+
+Para ensamblado manual, copiar los cinco avisos TXT de `docs/third-party/net11/`
+al nivel raíz `third-party/` junto con los dos avisos WebView2 existentes. No
+sobrescribirlos con avisos .NET10. El packager verifica sus cinco hashes y exige
+las dos DLL del runtime con hashes observados. Consultar
+[procedencia de .NET11](../../docs/third-party/net11/PROVENANCE.md).
+No se admiten listas de hashes del usuario, excepciones por nombre base, unión
+de hashes10/11 ni selección automática basada en runtimeconfig no confiable.
+
+La opción `--runtime-profile net11` también está disponible en modo ZIP, con
+los mismos controles. Produce `Optimus_Browser_Windows_0.3.3_alpha_net11.zip`
+y su checksum, manteniendo el nombre .NET10 y el layout interior existente.
+`VALIDACION.md` registra el perfil y la versión realmente verificados. La selección de fuentes de la base actual contiene un
+bloqueo independiente: `providers/brave/gateway/` activa el rechazo de fuente
+Gateway existente. Se conserva ese control. Una publicación verificada no
+significa que el ZIP completo de fuentes esté aceptado; hay que resolver ese
+alcance mediante una revisión específica, sin omitir ficheros silenciosamente.
+El selector11 queda dentro de `Source/Search/ci/net11/` al empaquetar las
+fuentes revisadas; no se añade una raíz de fuente arbitraria.
+
+Las pruebas nuevas usan datos sintéticos, sustituyen pins solo dentro de la
+prueba y comprueban perfiles explícitos, versiones mezcladas, TFM inválido,
+frameworks duplicados/extraños, bytes/rutas fuera de la excepción, privacidad,
+avisos exactos y conservación del rechazo Gateway. Los hashes de producción
+se contrastan además con avisos versionados y con los filtros de Git para
+preservar sus bytes oficiales. Estas pruebas no ejecutan Windows, ni convierten
+las 345 comprobaciones históricas en aceptación del candidato actual.

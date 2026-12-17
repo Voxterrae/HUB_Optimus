@@ -1,26 +1,39 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param([string]$Dotnet = 'dotnet', [string]$Python = 'python', [string]$Artifact = '')
+param([string]$Dotnet = 'dotnet', [string]$Python = 'python', [string]$Artifact = '',
+      [ValidateSet('net10', 'net11')][string]$RuntimeProfile = 'net10')
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $search = [IO.Path]::GetFullPath((Join-Path $repo '../search'))
-if (!$Artifact) { $Artifact = Join-Path $repo 'artifacts/win-x64' }
+$working = $repo
+$expectedSdk = '10.0.403'
+$properties = @('-p:OptimusUseNet11=false')
+$outputName = 'win-x64'
+if ($RuntimeProfile -eq 'net11') {
+    $working = Join-Path $search 'ci/net11'
+    $expectedSdk = '11.0.100'
+    $properties = @('-p:OptimusUseNet11=true')
+    $outputName = 'win-x64-net11'
+}
+if (!$Artifact) { $Artifact = Join-Path $repo "artifacts/$outputName" }
 $Artifact = [IO.Path]::GetFullPath($Artifact).TrimEnd([IO.Path]::DirectorySeparatorChar)
-Push-Location $repo
+Push-Location $working
 try {
+    $selectedSdk = (& $Dotnet --version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $selectedSdk -cne $expectedSdk) { throw "SDK revisado $expectedSdk no disponible para $RuntimeProfile." }
     foreach ($suite in @('Optimus.Core.Tests', 'Optimus.Search.Tests', 'Optimus.Privacy.Tests')) {
-        & $Dotnet run --project (Join-Path 'tests' $suite) -c Release
+        & $Dotnet run --project (Join-Path $repo "tests/$suite") -c Release @properties
         if ($LASTEXITCODE -ne 0) { throw "Pruebas fallidas: $suite" }
     }
-    & $Dotnet run --project (Join-Path $search 'tests/Optimus.Search.Tests') -c Release
+    & $Dotnet run --project (Join-Path $search 'tests/Optimus.Search.Tests') -c Release @properties
     if ($LASTEXITCODE -ne 0) { throw 'Pruebas del servicio fallidas.' }
-    & $Python -m unittest discover -s tools/release -v
+    & $Python -m unittest discover -s (Join-Path $repo 'tools/release') -v
     if ($LASTEXITCODE -ne 0) { throw 'Pruebas del empaquetador fallidas.' }
-    & $Dotnet build src/Optimus.App/Optimus.App.csproj -c Release -p:EnableWindowsTargeting=true -m:1
+    & $Dotnet build (Join-Path $repo 'src/Optimus.App/Optimus.App.csproj') -c Release -p:EnableWindowsTargeting=true -m:1 @properties
     if ($LASTEXITCODE -ne 0) { throw 'Compilación nativa fallida.' }
-    & $Dotnet build (Join-Path $search 'src/Optimus.Search/Optimus.Search.csproj') -c Release -m:1
+    & $Dotnet build (Join-Path $search 'src/Optimus.Search/Optimus.Search.csproj') -c Release -m:1 @properties
     if ($LASTEXITCODE -ne 0) { throw 'Compilación del servicio fallida.' }
-    & $Python tools/release/package_optimus.py --verify-publication $Artifact
+    & $Python (Join-Path $repo 'tools/release/package_optimus.py') --verify-publication $Artifact --runtime-profile $RuntimeProfile
     if ($LASTEXITCODE -ne 0) { throw 'Publicación incompleta o insegura.' }
     $manifest = Join-Path $Artifact 'BUILD-SHA256SUMS.txt'
     if (!(Test-Path $manifest -PathType Leaf)) { throw 'Falta BUILD-SHA256SUMS.txt. Ejecuta Build-Optimus.ps1.' }

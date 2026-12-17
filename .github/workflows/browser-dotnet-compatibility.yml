@@ -1,0 +1,135 @@
+# Proposed compatibility lane for #2229; registration requires owner approval.
+name: Browser dotnet compatibility
+
+on:
+  pull_request:
+    paths:
+      - products/browser/search/**
+      - products/browser/windows/**
+      - products/browser/ci/**
+      - tests/test_browser_dotnet_compatibility.py
+      - .github/workflows/browser-dotnet-compatibility.yml
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    name: Portable compatibility (${{ matrix.profile }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: net10
+            sdk: 10.0.403
+            sha512: b7b3d8461cf98b07d2552ce9199702fa3ad010ac2671a5f8cd5136f7534e50f6855ba7bbb02b11494563f1d04156276a31cda1103b900e5eecd0d9473dc7b9c5
+          - profile: net11
+            sdk: 11.0.100
+            sha512: 1bec9cca2ec689b1e80245b84f2b53c9441d1aa6daccf2ceb27490768bffa95954fa585bd275def31069d874d543d9ba9e6591fe9ade2dbd9f34ec5c0fd0050c
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+      SDK_VERSION: ${{ matrix.sdk }}
+      SDK_SHA512: ${{ matrix.sha512 }}
+      PROFILE: ${{ matrix.profile }}
+    steps:
+      - name: Checkout exact source and harness candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Record source and harness identities separately
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$CANDIDATE_SHA"
+          echo "Source candidate: $actual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Validation harness: $actual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Workflow event commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "Profile: $PROFILE; SDK: $SDK_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Scope: seven portable console suites; Windows acceptance NOT RUN.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Acquire and verify fixed SDK before the offline boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          # .NET 10 hash retained from the reviewed Brave offline workflow.
+          # .NET 11 hash from official 11.0 release metadata, reviewed 2026-12-02.
+          # Provisioning only: no NuGet feed, provider or installation script.
+          [[ "$SDK_VERSION" =~ ^(10\.0\.403|11\.0\.100)$ ]]
+          [[ "$SDK_SHA512" =~ ^[0-9a-f]{128}$ ]]
+          curl --fail --show-error --silent --location --proto '=https' --proto-redir '=https' \
+            --retry 2 --max-time 180 \
+            "https://builds.dotnet.microsoft.com/dotnet/Sdk/$SDK_VERSION/dotnet-sdk-$SDK_VERSION-linux-x64.tar.gz" \
+            --output "$RUNNER_TEMP/browser-dotnet-sdk.tar.gz"
+          echo "$SDK_SHA512  $RUNNER_TEMP/browser-dotnet-sdk.tar.gz" | sha512sum --check --strict
+          mkdir "$RUNNER_TEMP/browser-dotnet-sdk"
+          tar -xzf "$RUNNER_TEMP/browser-dotnet-sdk.tar.gz" -C "$RUNNER_TEMP/browser-dotnet-sdk"
+      - name: Restore build and run with loopback only
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No fallback: namespace failure fails the job. No network except loopback.
+          # Candidate code runs only after dropping root and clearing the environment.
+          sudo unshare --net -- /bin/bash -euc '
+            ip link set lo up
+            test "$(ip -o link show | wc -l)" -eq 1
+            test -z "$(ip route show)"
+            exec setpriv --reuid="$1" --regid="$2" --clear-groups --no-new-privs \
+              env -i PATH=/usr/bin:/bin /usr/bin/python3 "$3" --dotnet "$4" --profile "$5"
+          ' _ "$(id -u)" "$(id -g)" \
+            "$PWD/products/browser/ci/run-compatibility.py" \
+            "$RUNNER_TEMP/browser-dotnet-sdk/dotnet" "$PROFILE" \
+            | tee "$RUNNER_TEMP/browser-dotnet-receipt.json"
+          # The runner emits only sanitized receipts, never candidate logs.
+          cat "$RUNNER_TEMP/browser-dotnet-receipt.json" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Portable compatibility completed inside a loopback-only network namespace.' >> "$GITHUB_STEP_SUMMARY"
+
+  container-net11:
+    name: .NET 11 Linux container acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Checkout exact source and harness candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Record Linux container validation scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$CANDIDATE_SHA"
+          echo "Source candidate: $actual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Validation harness: $actual" >> "$GITHUB_STEP_SUMMARY"
+          echo "Workflow event commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Scope: Linux amd64 container build/runtime; Windows acceptance NOT RUN.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build with reviewed immutable .NET 11 base images
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Digests verified in products/browser/search/ci/net11/DEPENDENCIES.json.
+          # --network none covers build RUN steps; base-image acquisition precedes them.
+          docker build --pull --platform linux/amd64 --network none \
+            --file products/browser/search/remote/ops/azure/Dockerfile.net11 \
+            --build-arg DOTNET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk@sha256:ea6d09bb67f2edf18b69a5e94c74f510ef8bf32ffd51cc43898945c7ef622a9c \
+            --build-arg DOTNET_RUNTIME_IMAGE=mcr.microsoft.com/dotnet/aspnet@sha256:3723d866fb35d0169bb7725184bd20cffe7dc90f0a20c24669db0086b53fbabc \
+            --iidfile "$RUNNER_TEMP/optimus-net11-remote-image-id" \
+            products/browser/search
+      - name: Exercise existing constrained container acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_id="$(cat "$RUNNER_TEMP/optimus-net11-remote-image-id")"
+          [[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+          # Existing runner retains UID/GID 1654, read-only rootfs and credential
+          # mount, loopback-only host binding, resource limits and cleanup.
+          python3 products/browser/search/remote/tools/run_container_acceptance.py "$image_id"
+          echo "Validated local image: $image_id" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Linux container acceptance passed; no registry push or deployment.' >> "$GITHUB_STEP_SUMMARY"
