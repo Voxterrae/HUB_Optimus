@@ -46,22 +46,31 @@ def _mixed_role_scenario(tmp_path: Path) -> Path:
     return path
 
 
-def test_uniform_policy_runs() -> None:
-    proc = _run_cli("--scenario", str(EXAMPLE), "--seed", "42", "--policy", "uniform")
+def test_uniform_policy_runs(tmp_path: Path) -> None:
+    proc = _run_cli(
+        "--scenario", str(EXAMPLE), "--seed", "42", "--policy", "uniform",
+        "--output", str(tmp_path / "out.json"),
+    )
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert payload["status"] in {"success", "failure"}
 
 
-def test_biased_policy_runs() -> None:
-    proc = _run_cli("--scenario", str(EXAMPLE), "--seed", "42", "--policy", "biased")
+def test_biased_policy_runs(tmp_path: Path) -> None:
+    proc = _run_cli(
+        "--scenario", str(EXAMPLE), "--seed", "42", "--policy", "biased",
+        "--output", str(tmp_path / "out.json"),
+    )
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert payload["status"] in {"success", "failure"}
 
 
-def test_no_policy_flag_backward_compatible() -> None:
-    proc = _run_cli("--scenario", str(EXAMPLE), "--seed", "42")
+def test_no_policy_flag_backward_compatible(tmp_path: Path) -> None:
+    proc = _run_cli(
+        "--scenario", str(EXAMPLE), "--seed", "42",
+        "--output", str(tmp_path / "out.json"),
+    )
     assert proc.returncode == 0, proc.stderr
     payload = json.loads(proc.stdout)
     assert payload["status"] in {"success", "failure"}
@@ -94,14 +103,16 @@ def test_policy_changes_convergence_profile(tmp_path: Path) -> None:
     )
 
 
-def test_each_policy_is_deterministic() -> None:
+def test_each_policy_is_deterministic(tmp_path: Path) -> None:
     """Same seed + same policy run twice → identical output."""
     for policy in ("uniform", "biased"):
         proc_a = _run_cli(
             "--scenario", str(EXAMPLE), "--seed", "99", "--policy", policy,
+            "--output", str(tmp_path / f"{policy}-a.json"),
         )
         proc_b = _run_cli(
             "--scenario", str(EXAMPLE), "--seed", "99", "--policy", policy,
+            "--output", str(tmp_path / f"{policy}-b.json"),
         )
         assert proc_a.returncode == 0, proc_a.stderr
         assert proc_b.returncode == 0, proc_b.stderr
