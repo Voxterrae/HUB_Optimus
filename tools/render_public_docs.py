@@ -315,7 +315,7 @@ def generate(root: Path, check: bool = False) -> list[Path]:
         if record["id"] == "conoce":
             record["editorial_translations"] = [
                 code for code in GUIDE_TRANSLATIONS
-                if (root / f"docs/project/translations/HUB_OPTIMUS_EXPLAINED.{code}.md").is_file()
+                if (root / f"docs/project/HUB_OPTIMUS_EXPLAINED.{code}.md").is_file()
             ]
     outputs = {root / "site/docs/index.html": render_index(records, manifest).encode("utf-8")}
     for record in records:
@@ -323,7 +323,7 @@ def generate(root: Path, check: bool = False) -> list[Path]:
         outputs[root / "site/docs" / record["id"] / "source.md"] = record["bytes"]
         for code in record.get("editorial_translations", []):
             title, context, notice = GUIDE_TRANSLATIONS[code]
-            translation = root / f"docs/project/translations/HUB_OPTIMUS_EXPLAINED.{code}.md"
+            translation = root / f"docs/project/HUB_OPTIMUS_EXPLAINED.{code}.md"
             editorial = {**record, "original_language": record["language"], "language": code,
                          "metadata_language": code, "title": title, "context": context,
                          "text": translation.read_text(encoding="utf-8"), "translation_notice": notice}
