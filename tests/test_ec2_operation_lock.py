@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import time
+from contextlib import chdir
 from pathlib import Path
 from types import ModuleType
 
@@ -198,10 +199,9 @@ def _install_unsafe_lock(app_root: Path, kind: str, tmp_path: Path) -> None:
             listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         except PermissionError:
             pytest.skip("sandbox does not permit creating a Unix socket")
-        try:
-            listener.bind(str(lock))
-        finally:
-            listener.close()
+        # Keep the socket in the fixture even when the absolute path exceeds sun_path.
+        with listener, chdir(lock.parent):
+            listener.bind(lock.name)
         lock.chmod(0o600)
     elif kind == "directory":
         lock.mkdir(mode=0o700)
