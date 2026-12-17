@@ -5,9 +5,16 @@ $ErrorActionPreference = 'Stop'
 $windows = Split-Path -Parent $PSScriptRoot
 $search = [IO.Path]::GetFullPath((Join-Path $windows '../search'))
 $hostPath = (Get-Command -Name $Dotnet -CommandType Application -ErrorAction Stop).Source
-$childPath = (Split-Path -Parent $hostPath) + [IO.Path]::PathSeparator + $env:PATH
-# Test helpers may launch the muxer by name or via DOTNET_HOST_PATH.
-$environment = @('--environment', "PATH=$childPath", '--environment', "DOTNET_HOST_PATH=$hostPath")
+$hostRoot = Split-Path -Parent $hostPath
+$childPath = $hostRoot + [IO.Path]::PathSeparator + $env:PATH
+$arch = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToUpperInvariant()
+# The apphost checks the architecture-specific root before DOTNET_ROOT.
+$environment = @(
+    '--environment', "PATH=$childPath",
+    '--environment', "DOTNET_HOST_PATH=$hostPath",
+    '--environment', "DOTNET_ROOT=$hostRoot",
+    '--environment', "DOTNET_ROOT_${arch}=$hostRoot"
+)
 $projects = @(
     (Join-Path $windows 'tests/Optimus.Core.Tests')
     (Join-Path $windows 'tests/Optimus.Search.Tests')

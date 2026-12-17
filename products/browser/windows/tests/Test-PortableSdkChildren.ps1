@@ -26,6 +26,7 @@ try {
 
     $env:DOTNET_HOST_PATH = $other
     $env:DOTNET_ROOT = Split-Path -Parent $other
+    [Environment]::SetEnvironmentVariable("DOTNET_ROOT_$arch", $env:DOTNET_ROOT)
     $env:PATH = $env:DOTNET_ROOT + $separator + $cleanPath
     Write-Host 'Con un SDK predeterminado diferente'
     & $runner -Dotnet $selected -Properties $Properties
