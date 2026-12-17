@@ -126,8 +126,11 @@ def test_repository_manifest_is_honest_and_explicit() -> None:
         (item.locale, item.surface, item.filename): item
         for item in result.observations
     }
-    assert observed[("he", "onboarding", "02_how_to_read_this_repo.md")].state == "missing"
-    assert observed[("zh-Hans", "onboarding", "03_try_a_scenario.md")].state == "missing"
+    for locale in ("he", "zh-Hans"):
+        for filename in ("02_how_to_read_this_repo.md", "03_try_a_scenario.md"):
+            draft = observed[(locale, "onboarding", filename)]
+            assert draft.state == "draft-machine"
+            assert not draft.identical_to_source
     assert observed[("es", "governance", "EVALUATION_STANDARD.md")].state == "stub"
     assert observed[
         ("es", "governance", "EVALUATION_STANDARD.md")
