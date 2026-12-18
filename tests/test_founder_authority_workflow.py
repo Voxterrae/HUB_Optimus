@@ -653,8 +653,7 @@ def test_pending_revalidation_cannot_accept_a_different_merge_candidate(
 @pytest.mark.parametrize(
     ("parents", "message"),
     [
-        ([{"sha": BASE_SHA}, {"sha": OTHER_HEAD_SHA}], "parents do not match"),
-        ([{"sha": HEAD_SHA}, {"sha": BASE_SHA}], "parents do not match"),
+        ([{"sha": BASE_SHA}, {"sha": OTHER_HEAD_SHA}], "head as one parent"),
         ([{"sha": BASE_SHA}, None, {"sha": HEAD_SHA}], "exactly two"),
         ([{"sha": BASE_SHA}, "invalid", {"sha": HEAD_SHA}], "exactly two"),
         ([{"sha": BASE_SHA}, [], {"sha": HEAD_SHA}], "exactly two"),
@@ -667,7 +666,7 @@ def test_pending_revalidation_cannot_accept_a_different_merge_candidate(
         ({"base": BASE_SHA, "head": HEAD_SHA}, "must be an array"),
     ],
 )
-def test_resolved_candidate_still_requires_exact_merge_parents(
+def test_resolved_candidate_requires_valid_merge_parents(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
     parents: Any,
@@ -693,6 +692,33 @@ def test_resolved_candidate_still_requires_exact_merge_parents(
     assert pauses == [2]
     assert FakeClient.instances[0].created_checks == []
     assert message in capsys.readouterr().err
+
+
+def test_accepts_recomputed_merge_commit_with_different_base_parent(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Test that merge commits with different base parents are accepted.
+    
+    GitHub may recompute merge commits when main advances, changing the first
+    parent from the original base to a newer commit. As long as the head is
+    present as one parent, the merge is still valid.
+    """
+    FakeClient.pull_responses = [pull_payload()]
+    configure(monkeypatch, tmp_path)
+    original_request = FakeClient.repository_request
+
+    def recomputed_merge(self: FakeClient, path: str, **kwargs: Any) -> Any:
+        if path.startswith("commits/"):
+            # Return parents with a different base (simulating GitHub's recomputation)
+            return {"parents": [{"sha": OTHER_BASE_SHA}, {"sha": HEAD_SHA}]}
+        return original_request(self, path, **kwargs)
+
+    monkeypatch.setattr(FakeClient, "repository_request", recomputed_merge)
+
+    assert WORKFLOW.run() == 0
+    assert "PASS" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
