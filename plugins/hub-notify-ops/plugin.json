@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "HUB Optimus"
+  },
+  "description": "Seguimiento de entregas y bloqueos de un proyecto autorizado.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [],
+        "category": "Productivity",
+        "defaultPrompt": "Identifica qué entregas están acreditadas y qué bloquea el siguiente paso.",
+        "developerName": "HUB Optimus",
+        "displayName": "HUB Notify Ops",
+        "longDescription": "Reutiliza conectores autorizados sin datos ni conexiones de cuenta incluidos.",
+        "shortDescription": "Entregas y bloqueos"
+      }
+    }
+  },
+  "name": "hub-notify-ops",
+  "version": "0.1.0"
+}

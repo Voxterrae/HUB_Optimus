@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "HUB Optimus"
+  },
+  "description": "Revisa referencias y prepara vídeos de HUB_Optimus para TikTok sin publicar ni conectar cuentas.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "Interactive"
+        ],
+        "category": "Productivity",
+        "composerIcon": "./assets/icon.svg",
+        "defaultPrompt": [
+          "Revisa este vídeo para el canal indicado y devuélveme su ficha previa.",
+          "Compara este montaje con las referencias y dime qué mejorar sin publicar."
+        ],
+        "developerName": "HUB Optimus",
+        "displayName": "HUB Optimus · TikTok Editorial",
+        "logo": "./assets/icon.svg",
+        "longDescription": "Prepara un vídeo para el canal indicado y comprueba el sonido, formato, portada, texto, permisos y avisos. Traza tendencias y referencia la evidencia. No inicia sesión, no sube ni publica por sí solo.",
+        "shortDescription": "Revisión editorial TikTok"
+      }
+    }
+  },
+  "name": "hub-optimus-tiktok-editorial",
+  "version": "0.1.0"
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "HUB Optimus"
+  },
+  "description": "Compara presupuestos aportados por el usuario y separa precio, alcance y condiciones verificadas.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "Interactive"
+        ],
+        "category": "Productivity",
+        "composerIcon": "./assets/logo.svg",
+        "defaultPrompt": "Compara estos dos presupuestos y dime qué falta por cerrar. Cita documento y página para cada dato importante. No envíes nada.",
+        "developerName": "HUB Optimus",
+        "displayName": "HUB Optimus · Revisión de presupuestos",
+        "logo": "./assets/logo.svg",
+        "longDescription": "Revisa presupuestos adjuntos, verifica totales, detecta partidas provisionales o no comparables y prepara una pregunta con referencias al documento. No envía mensajes ni contrata.",
+        "shortDescription": "Presupuestos con evidencia"
+      }
+    }
+  },
+  "name": "hub-optimus-revision-presupuestos",
+  "version": "0.1.0"
+}

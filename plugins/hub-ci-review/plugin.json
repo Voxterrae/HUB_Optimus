@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "HUB Optimus"
+  },
+  "description": "Revisa el CI actual de Voxterrae/HUB_Optimus, distingue evidencia histórica y diagnostica fallos con GitHub conectado.",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [],
+        "category": "Developer Tools",
+        "defaultPrompt": "Revisa el CI actual de hasta tres PR de Voxterrae/HUB_Optimus. Contrasta HEAD, checks y estados; separa fallos de política, infraestructura y código y propone la siguiente acción con evidencia.",
+        "developerName": "HUB Optimus",
+        "displayName": "HUB CI Review",
+        "longDescription": "Workflow de revisión y corrección acotada de CI para Voxterrae/HUB_Optimus. Reutiliza GitHub conectado; contrasta HEAD, checks y estados, identifica límites y conserva las guardas y la autoridad humana. No aporta herramientas MCP propias.",
+        "shortDescription": "CI actual, causas y parches"
+      }
+    }
+  },
+  "name": "hub-ci-review",
+  "version": "0.1.0"
+}
