@@ -1,0 +1,55 @@
+{
+  "network": "bitcoin-mainnet",
+  "window_utc": [
+    "2026-01-15T00:00:00Z",
+    "2026-01-16T00:00:00Z"
+  ],
+  "order": {
+    "phs_hours": "24",
+    "basis": "accepted-work",
+    "source": "DEMO order line 1",
+    "window_utc": [
+      "2026-01-15T00:00:00Z",
+      "2026-01-16T00:00:00Z"
+    ],
+    "order_ref": "DEMO-001"
+  },
+  "delivery": {
+    "phs_hours": "22",
+    "basis": "accepted-work",
+    "source": "DEMO provider line 7",
+    "window_utc": [
+      "2026-01-15T00:00:00Z",
+      "2026-01-16T00:00:00Z"
+    ],
+    "order_ref": "DEMO-001"
+  },
+  "payout": {
+    "net_sats": 51000,
+    "source": "DEMO pool line 2",
+    "window_utc": [
+      "2026-01-15T00:00:00Z",
+      "2026-01-16T00:00:00Z"
+    ],
+    "order_ref": "DEMO-001",
+    "status": "settled",
+    "settled_at_utc": "2026-01-16T00:15:00Z"
+  },
+  "costs_eur": {
+    "rental": "20.00",
+    "other": "1.00",
+    "source": "DEMO bill lines 1-3",
+    "window_utc": [
+      "2026-01-15T00:00:00Z",
+      "2026-01-16T00:00:00Z"
+    ],
+    "order_ref": "DEMO-001"
+  },
+  "valuation": {
+    "eur_per_btc": "40000",
+    "source": "DEMO synthetic quote 2026-01-16T00:00:00Z",
+    "at_utc": "2026-01-16T00:00:00Z"
+  },
+  "schema_version": 2,
+  "order_ref": "DEMO-001"
+}

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "hub-optimus-bitcoin-reconciliation",
+  "version": "0.2.0",
+  "description": "Conciliación documental de órdenes, trabajo entregado, cobros y costes de Bitcoin.",
+  "author": {
+    "name": "HUB Optimus"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "HUB Optimus · Conciliación Bitcoin",
+        "shortDescription": "Conciliación de Bitcoin",
+        "longDescription": "Cruza órdenes, trabajo entregado, pagos y costes con documentos aportados. Incluye una demostración y un calculador offline. No opera con fondos ni conecta cuentas.",
+        "developerName": "HUB Optimus",
+        "category": "Productivity",
+        "capabilities": [],
+        "logo": "./assets/icon.svg",
+        "composerIcon": "./assets/icon.svg",
+        "defaultPrompt": "Prueba el caso de demostración y dime qué se contrató, qué se entregó y cómo quedó el margen valorado."
+      }
+    }
+  }
+}

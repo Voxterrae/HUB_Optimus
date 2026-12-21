@@ -1,0 +1,5 @@
+# Comprobación reproducible
+El script solo verifica datos previamente extraídos; no lee PDFs, no interpreta cláusulas y no utiliza red. Ejecutar:
+`python3 scripts/comprobar.py references/demo.json` desde el directorio de la skill.
+
+JSON: objeto con `limite_eur` opcional y lista `ofertas`. Por oferta, `id`, `declarado_eur` opcional, `ref_total` si hay total, y listas `partidas` y `condiciones`. Cada partida contiene `importe_eur` como cadena decimal con IVA ya normalizado (puede ser negativa para un descuento explícito), `estado` (firme, provisional o no_consta) y `ref`. No incluir como partida un subtotal o una señal ya incluidos. Para un importe desconocido usar null y no_consta; no introducir cero. Las condiciones constan de `nombre`, `estado` (confirmada, provisional, no_consta o excluida) y `ref`; cualquier condición esencial no confirmada bloquea el cierre. Incluye solo los requisitos relevantes para el coste/alcance del escenario. Revisa por separado validez y pago aunque no cambien la suma. Solo EUR. Un margen positivo con estado provisional no acredita un precio cerrado. En ausencia de cuantías para todo el alcance, el margen completo se desconoce.

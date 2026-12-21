@@ -1,0 +1,7 @@
+{
+  "limite_eur": "1800.00",
+  "ofertas": [
+    {"id":"A","declarado_eur":"1790.00","ref_total":"Oferta A, p. 1","partidas":[{"importe_eur":"1660.00","estado":"firme","ref":"Oferta A, p. 1"},{"importe_eur":"130.00","estado":"provisional","ref":"Oferta A, pp. 1–2"}],"condiciones":[{"nombre":"Destino vivienda","estado":"no_consta","ref":"Oferta A, p. 2: figura la oficina"},{"nombre":"Subida","estado":"no_consta","ref":"Oferta A, p. 2: no indicada"}]},
+    {"id":"B","declarado_eur":"1965.00","ref_total":"Oferta B, p. 1","partidas":[{"importe_eur":"1785.00","estado":"firme","ref":"Oferta B, p. 1"},{"importe_eur":"180.00","estado":"provisional","ref":"Oferta B, p. 1"}],"condiciones":[{"nombre":"Subida","estado":"excluida","ref":"Oferta B, p. 2"}]}
+  ]
+}
