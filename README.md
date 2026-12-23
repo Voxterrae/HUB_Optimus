@@ -20,7 +20,8 @@ development: Operator, Browser, Search, connectors and experimental components.
 Start with a concrete use and its evidence; the catalogue states what each
 component implements and what still needs acceptance.
 
-**[Project map](docs/project/PUBLIC_PROJECT_MAP.md):** find what to try, what is being built, where to contribute, and how to verify the evidence.
+**[Project map](docs/project/PUBLIC_PROJECT_MAP.md):** find what to try,
+what is being built, where to contribute, and how to verify the evidence.
 
 **New to the project?** [Read the plain-language guide (ES)](docs/project/HUB_OPTIMUS_EXPLAINED.md),
 review [capabilities and first pilots](docs/project/CAPABILITIES_AND_PILOTS.md),
