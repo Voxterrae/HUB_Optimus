@@ -197,3 +197,31 @@ def test_portfolio_opens_reading_and_states_public_pasted_text_scope():
     assert 'href="./docs/operator-piloto/index.html?lang=en"' in source
     assert 'data-reader-route' in source
     assert 'public Operator does not fetch it' in source
+
+
+def test_german_explainer_is_a_labeled_edition_of_the_pinned_original(reader):
+    site = ROOT / "site/docs"
+    original = (site / "conoce/index.html").read_text(encoding="utf-8")
+    german = (site / "conoce/index.de.html").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "site/data/public-documents.v1.json").read_text())
+    source = next(record for record in manifest["documents"] if record["id"] == "conoce")
+    assert hashlib.sha256((site / "conoce/source.md").read_bytes()).hexdigest() == source["sha256"]
+    assert '<article class="reader-article" lang="es" dir="ltr">' in original
+    assert '<article class="reader-article" lang="de" dir="ltr">' in german
+    assert 'index.de.html?lang=de" hreflang="de"' in original
+    assert 'index.html?lang=es" hreflang="es"' in german
+    assert german.count('<th>') == original.count('<th>') == 6
+    assert german.count('<tr>') == original.count('<tr>') == 11
+    assert all(text in german for text in (
+        "Systeme, Werkzeuge und vernetzte Ökosysteme",
+        "12. Dezember 2025",
+        "Mitwirken", "Das spanische Original bleibt unverändert.",
+        "Spanisches Original (Markdown)", source["sha256"],
+    ))
+
+
+def test_reading_collection_contains_the_complete_start_path_without_javascript():
+    html = (ROOT / "site/docs/index.html").read_text(encoding="utf-8")
+    assert "Cómo nació" in html and "Tu primer paso" in html and "Cómo colaborar" in html
+    assert html.count('data-reader-language=') == 8
+    assert html.count('data-index-title=') == html.count('data-index-summary=') == 11

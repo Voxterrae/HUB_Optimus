@@ -20,6 +20,11 @@ from markdown_it import MarkdownIt
 
 REPOSITORY = "https://github.com/Voxterrae/HUB_Optimus"
 MANIFEST = "site/data/public-documents.v1.json"
+GUIDE_TRANSLATIONS = {
+    "de": ("HUB_Optimus kennenlernen",
+           "Deutschsprachige Lesefassung zur Plattform, ihrer Geschichte und zur Mitarbeit.",
+           "Deutschsprachige Lesefassung. Das spanische Original bleibt unverändert."),
+}
 LANGUAGES = {"es": "Español", "en": "English", "de": "Deutsch", "ca": "Català",
              "fr": "Français", "ru": "Русский", "he": "עברית", "zh-Hans": "简体中文"}
 HEX40 = re.compile(r"[0-9a-f]{40}\Z")
@@ -188,17 +193,22 @@ def _language_links(record: dict) -> str:
     links = []
     for language, label in LANGUAGES.items():
         target = record.get("variants", {}).get(language, record["id"])
-        actual = language if language in record.get("variants", {}) else record["language"]
-        links.append(f'<a href="../{target}/index.html?lang={language}" hreflang="{actual}" '
+        actual = language if language in record.get("variants", {}) else record.get("original_language", record["language"])
+        translated = language in record.get("editorial_translations", ())
+        if translated:
+            actual = language
+        file = f"index.{language}.html" if translated else "index.html"
+        links.append(f'<a href="../{target}/{file}?lang={language}" hreflang="{actual}" '
                      f'data-reader-language="{language}" lang="{language}">{label}</a>')
     return "\n".join(links)
 
 
 def _shell(title: str, body: str, *, language: str, prefix: str, source_language: str,
            language_links: str, source_id: str = "", source_languages: str = "",
-           title_language: str = "es") -> str:
+           title_language: str = "es", translation_notice: str = "") -> str:
     direction = "rtl" if language == "he" else "ltr"
     e = html.escape
+    original_notice = "El texto conserva el idioma de su fuente. Las traducciones que falten se indican expresamente."
     return f'''<!doctype html>
 <html lang="{language}" dir="{direction}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -209,10 +219,10 @@ def _shell(title: str, body: str, *, language: str, prefix: str, source_language
 <a class="reader-skip" href="#reader-main" data-reader-copy="skip">Ir al documento</a>
 <header class="reader-header"><a class="reader-brand" href="{prefix}../">HUB_Optimus</a>
 <nav aria-label="Navegación" data-reader-controls><a href="{prefix}index.html" data-reader-home data-reader-copy="collection">Conoce y explora</a>
-<a href="{prefix}../operator/?lang=es#product_intake" data-reader-operator data-reader-copy="operator">Probar Operator</a></nav></header>
+<a href="{prefix}../operator/?lang={language}#product_intake" data-reader-operator data-reader-copy="operator">Probar Operator</a></nav></header>
 <div class="reader-language" data-reader-controls><p data-reader-copy="language">Idioma de navegación</p>
 <nav aria-label="Idiomas">{language_links}</nav>
-<p id="reader-language-notice" role="status">El texto conserva el idioma de su fuente. Las traducciones que falten se indican expresamente.</p></div>
+<p id="reader-language-notice" role="status">{e(translation_notice or original_notice)}</p></div>
 <main id="reader-main" class="reader-main">{body}</main>
 <footer class="reader-footer"><p data-reader-copy="boundary">Las explicaciones ayudan a leer; los documentos originales mantienen su autoridad y su estado. La interfaz no certifica traducción ni producción.</p>
 <a href="{prefix}index.html" data-reader-home data-reader-copy="collection">Conoce y explora</a></footer></body></html>
@@ -243,31 +253,57 @@ def render_document(record: dict, records: list[dict], root: Path) -> str:
     context = record.get("context", "Texto completo de la fuente; conserva sus límites y su estado.")
     metadata_language = record.get("metadata_language", "es")
     source_direction = "rtl" if record["language"] == "he" else "ltr"
-    body = f'''<div class="reader-intro"><p class="reader-kicker">HUB_Optimus · lectura con fuente</p>
+    translated = bool(record.get("translation_notice"))
+    intro_kicker = "Quellenbasierte Lesefassung" if translated else "lectura con fuente"
+    source_label = "Spanisches Original" if translated else "Fuente"
+    download_label = "Spanisches Original (Markdown)" if translated else "Descargar el Markdown original"
+    download_key = "original-download" if translated else "download"
+    body = f'''<div class="reader-intro"><p class="reader-kicker">HUB_Optimus · {intro_kicker}</p>
 <h1 lang="{metadata_language}">{html.escape(record["title"])}</h1><p lang="{metadata_language}">{html.escape(context)}</p>
-<p class="reader-source">Fuente: <a href="{source}" referrerpolicy="no-referrer">{html.escape(record["path"])}</a><br>
+<p class="reader-source">{source_label}: <a href="{source}" referrerpolicy="no-referrer">{html.escape(record["path"])}</a><br>
 <span>Commit: <bdi>{record["source_ref"]}</bdi></span><br>
 <span>SHA-256: <bdi>{record["sha256"]}</bdi></span><br>
-<a href="source.md" download data-reader-copy="download">Descargar el Markdown original</a></p></div>
+<a href="source.md" download data-reader-copy="{download_key}">{download_label}</a></p></div>
 <div class="reader-layout"><aside class="reader-toc"><h2 data-reader-copy="contents">En esta página</h2><ol lang="{record['language']}" dir="{source_direction}">{toc}</ol></aside>
 <article class="reader-article" lang="{record["language"]}" dir="{'rtl' if record["language"] == 'he' else 'ltr'}">{article}</article></div>'''
-    return _shell(record["title"], body, language="es", prefix="../",
+    return _shell(record["title"], body, language=record["language"] if translated else "es", prefix="../",
                   source_language=record["language"], language_links=_language_links(record),
                   source_id=record["id"], source_languages=record.get("source_languages", ""),
-                  title_language=metadata_language)
+                  title_language=metadata_language, translation_notice=record.get("translation_notice", ""))
 
 
 def render_index(records: list[dict], manifest: dict) -> str:
-    cards = "".join(f'<li><a href="./{r["id"]}/index.html" lang="{r.get("metadata_language", "es")}" data-reader-document>{html.escape(r["title"])}</a>'
-                    f'<p lang="{r.get("metadata_language", "es")}">{html.escape(r.get("context", ""))}</p><span class="reader-badge">Fuente {r["language"]}</span></li>' for r in records)
-    body = f'''<section class="reader-intro"><p class="reader-kicker">HUB_Optimus · una entrada para cada interés</p>
-<h1>Entender, probar y comprobar.</h1><p>Una plataforma creada y dirigida por Benjamin Gerrit Hoff para organizar fuentes, preparar trabajo revisable y mantener la decisión humana.</p>
-<div class="reader-actions"><a href="./conoce/index.html" data-reader-document>Conoce HUB_Optimus</a><a href="./operator-piloto/index.html" data-reader-document>Tu primer caso con Operator</a></div>
-<p>Empieza por la explicación y un ejemplo. Después puedes explorar capacidades, historia y textos completos de gobierno con su fuente.</p>
-<p>La metodología y las herramientas tienen madureces distintas. Una norma, un prototipo y un servicio aceptado representan estados diferentes.</p></section>
-<section><h2>Elige tu recorrido</h2><ul class="reader-cards">{cards}</ul></section>
-<p class="reader-source">Colección revisada: {html.escape(manifest["reviewed_on"])} · Fuente: <bdi>{manifest["source_ref"]}</bdi>. Contenido versionado; no indica estado vivo de servicios.</p>'''
-    language_links = "\n".join(f'<a href="index.html?lang={code}" hreflang="es" lang="{code}" data-reader-language="{code}">{label}</a>' for code, label in LANGUAGES.items())
+    cards = []
+    for record in records:
+        slug = record["id"]
+        language = record["language"]
+        if slug == "simulation-charter":
+            title = "Carta del núcleo de simulación (EN)"
+            context = "El texto original en inglés no acredita que se haya verificado su equivalencia."
+            metadata_language = "es"
+        else:
+            title, context = record["title"], record.get("context", "")
+            metadata_language = record.get("metadata_language", "es")
+        cards.append(
+            f'<li><a href="./{slug}/index.html" lang="{metadata_language}" '
+            f'data-reader-document data-index-title="{slug}" hreflang="{language}">{html.escape(title)}</a>'
+            f'<p lang="{metadata_language}" data-index-summary="{slug}">{html.escape(context)}</p>'
+            f'<span class="reader-badge" data-index-source="{language}">Original: {language.upper()}</span></li>'
+        )
+    body = f'''<section class="reader-intro" data-reader-index><p class="reader-kicker" data-index-copy="kicker">HUB_Optimus · Guía de inicio</p>
+<h1 data-index-copy="title">De las fuentes a una decisión revisable</h1>
+<p data-index-copy="intro">HUB_Optimus es la plataforma creada por Benjamin Gerrit Hoff para organizar fuentes, separar las afirmaciones de las pruebas y preparar decisiones que las personas puedan revisar.</p>
+<h2 data-index-copy="originTitle">Cómo nació</h2>
+<p data-index-copy="origin">El historial público empieza en diciembre de 2025 con una exploración sobre paz, diplomacia y estabilidad. De aquella pregunta, cómo razonar con pruebas y responsabilidad, surgieron herramientas para trabajar con fuentes y revisar resultados.</p>
+<h2 data-index-copy="startTitle">Tu primer paso</h2>
+<p data-index-copy="start">Pega un texto público o inventado en Operator. Prepara un borrador, compara las afirmaciones con el texto y marca lo que aún no sabes. Operator no consulta las URL ni verifica los hechos: la decisión sigue siendo tuya.</p>
+<div class="reader-actions"><a href="./../operator/?lang=es#product_intake" data-reader-operator data-index-copy="try">Probar Operator</a><a href="./conoce/index.html" data-reader-document hreflang="es" data-index-copy="guide">Leer la guía original (ES)</a></div>
+<h2 data-index-copy="contributeTitle">Cómo colaborar</h2>
+<p data-index-copy="contribute">Empieza con un caso de uso, un fallo reproducible o una mejora pequeña. Busca una incidencia relacionada en GitHub y explica qué aportarías y cómo comprobarlo. Las propuestas se revisan antes de integrar cambios.</p>
+<div class="reader-actions"><a href="https://github.com/Voxterrae/HUB_Optimus/blob/b79cac5f3a1c35d5226b22771546b68ceac73af9/CONTRIBUTING.md" hreflang="en" data-index-copy="contributeLink">Guía de contribución (EN)</a></div></section>
+<section><h2 data-index-copy="explore">Explora el proyecto</h2><ul class="reader-cards">{"".join(cards)}</ul></section>
+<p class="reader-source"><span data-index-copy="reviewed">Fecha de revisión de la colección:</span> <bdi>{html.escape(manifest["reviewed_on"])}</bdi> · <span data-index-copy="snapshot">Commit de las fuentes:</span> <bdi>{manifest["source_ref"]}</bdi>. <span data-index-copy="status">No indica el estado actual de los servicios.</span></p>'''
+    language_links = "\n".join(f'<a href="index.html?lang={code}" hreflang="{code}" lang="{code}" data-reader-language="{code}">{label}</a>' for code, label in LANGUAGES.items())
     return _shell("Conoce y explora", body, language="es", prefix="./", source_language="es", language_links=language_links)
 
 
@@ -275,10 +311,24 @@ def generate(root: Path, check: bool = False) -> list[Path]:
     root = root.resolve()
     manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
     records = load_sources(root, manifest)
+    for record in records:
+        if record["id"] == "conoce":
+            record["editorial_translations"] = [
+                code for code in GUIDE_TRANSLATIONS
+                if (root / f"docs/project/HUB_OPTIMUS_EXPLAINED.{code}.md").is_file()
+            ]
     outputs = {root / "site/docs/index.html": render_index(records, manifest).encode("utf-8")}
     for record in records:
         outputs[root / "site/docs" / record["id"] / "index.html"] = render_document(record, records, root).encode("utf-8")
         outputs[root / "site/docs" / record["id"] / "source.md"] = record["bytes"]
+        for code in record.get("editorial_translations", []):
+            title, context, notice = GUIDE_TRANSLATIONS[code]
+            translation = root / f"docs/project/HUB_OPTIMUS_EXPLAINED.{code}.md"
+            editorial = {**record, "original_language": record["language"], "language": code,
+                         "metadata_language": code, "title": title, "context": context,
+                         "text": translation.read_text(encoding="utf-8"), "translation_notice": notice}
+            localized = root / "site/docs" / record["id"] / f"index.{code}.html"
+            outputs[localized] = render_document(editorial, records, root).encode("utf-8")
     drift = [str(path.relative_to(root)) for path, content in outputs.items()
              if not path.exists() or path.read_bytes() != content]
     if check and drift:

@@ -37,6 +37,7 @@ PUBLIC_ROUTES = {
 }
 GENERATED_PUBLIC_ROUTES = {
     "/docs/": SITE / "docs/index.html",
+    "/docs/conoce/index.de.html": SITE / "docs/conoce/index.de.html",
     **{f"/docs/{slug}/": SITE / "docs" / slug / "index.html" for slug in (
         "conoce", "operator-piloto", "capacidades", "contribuciones", "ecosistema",
         "catalogo", "autoridad", "charter", "kernel", "carta-nucleo", "simulation-charter",
