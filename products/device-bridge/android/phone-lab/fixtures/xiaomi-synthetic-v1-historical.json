@@ -1,0 +1,5 @@
+{
+  "payload_json": "{\"schema\":\"optimus.lab.synthetic.v1\",\"app_version\":\"0.2.3-lab\",\"version_code\":5,\"biometric_gate\":\"ANDROID_STRONG_CALLBACK\",\"checks\":{\"json_false\":\"PASS\",\"json_zero\":\"PASS\",\"json_unavailable\":\"PASS\",\"json_invalid_rejected\":\"PASS\",\"json_duplicate_rejected\":\"PASS\",\"qwen_fixed_integer_42\":\"FAIL\"},\"passed\":5,\"failed\":1,\"skipped\":0,\"total\":6}",
+  "payload_sha256": "71dd5f53bc23047e0583d0751fc661323bb7255e76afe91c4a743703584ff25a",
+  "integrity_note": "checksum_only_not_signed"
+}
