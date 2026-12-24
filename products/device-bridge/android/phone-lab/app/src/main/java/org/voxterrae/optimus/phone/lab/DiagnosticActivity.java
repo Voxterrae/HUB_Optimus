@@ -24,7 +24,7 @@ public final class DiagnosticActivity extends Activity {
  private static final int EXPORT=482;
  private TextView status,results;
  private Button run,save,share;
- private CheckBox speed,high;
+ private CheckBox high;
  private volatile long activeId=0;
  private int epoch=0;
  private CancellationSignal auth;
@@ -62,10 +62,8 @@ public final class DiagnosticActivity extends Activity {
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(22),dp(26),dp(22),dp(26));scroll.addView(layout);
   TextView brand=new TextView(this);brand.setText("HUB_OPTIMUS / LAB 0.2.5");brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
   TextView title=new TextView(this);title.setText("Pruebas sintéticas");title.setTextColor(Color.WHITE);title.setTextSize(28);title.setAccessibilityHeading(true);layout.addView(title);
-  TextView desc=new TextView(this);desc.setText("5 pruebas JSON, 3 pruebas Qwen Instruct y 3 repeticiones de un parte español sintético. Se comparan perfiles solo si pasa el anterior. Pausa 3 s entre ensayos; límite de lote 8 min. No se exportan prompts ni respuestas.");desc.setTextColor(Color.rgb(176,207,222));desc.setTextSize(16);layout.addView(desc);
-  speed=new CheckBox(this);speed.setText("Medir 2 y 4 hilos · 3 repeticiones por perfil");speed.setTextColor(Color.WHITE);speed.setChecked(false);layout.addView(speed);
-  high=new CheckBox(this);high.setText("Medir 6 y 8 hilos solo con térmica NORMAL, batería ≥35 %, RAM y CPU aptas");high.setTextColor(Color.WHITE);high.setChecked(false);high.setEnabled(false);layout.addView(high);
-  speed.setOnCheckedChangeListener((box,checked)->{high.setEnabled(checked);if(!checked)high.setChecked(false);});
+  TextView desc=new TextView(this);desc.setText("5 pruebas JSON, 3 pruebas Qwen Instruct y 3 repeticiones por perfil 1/2/4 de un parte español sintético. Se comparan perfiles solo si pasa el anterior. Pausa 3 s entre ensayos; límite de lote 8 min. No se exportan prompts ni respuestas.");desc.setTextColor(Color.rgb(176,207,222));desc.setTextSize(16);layout.addView(desc);
+  high=new CheckBox(this);high.setText("Medir 6 y 8 hilos solo con térmica NORMAL, batería ≥35 %, RAM y CPU aptas");high.setTextColor(Color.WHITE);high.setChecked(false);layout.addView(high);
 
   run=button(layout,"Autorizar y ejecutar con biometría");run.setOnClickListener(v->authorize());
   Button arm=button(layout,"Armar una petición USB (60 s)");arm.setOnClickListener(v->status.setText(LabUsbGate.arm(this)?"USB armado 60 s · una petición · luego biometría":"USB no armado"));
@@ -82,18 +80,18 @@ public final class DiagnosticActivity extends Activity {
   if(!run.isEnabled()||CommanderActivity.BUSY.get()){status.setText("Operación en curso");return;}
   BiometricManager manager=getSystemService(BiometricManager.class);
   if(manager==null||manager.canAuthenticate(BIOMETRIC_STRONG)!=BiometricManager.BIOMETRIC_SUCCESS){status.setText("Biometría fuerte no disponible · denegado");return;}
-  final int request=++epoch;final boolean measure=speed.isChecked(),highMeasure=measure&&high.isChecked();
+  final int request=++epoch;final boolean highMeasure=high.isChecked();
   if(auth!=null)auth.cancel();auth=new CancellationSignal();
   LabUsbGate.revoke(this);receipt=null;save.setEnabled(false);share.setEnabled(false);results.setText("");run.setEnabled(false);
   new BiometricPrompt.Builder(this).setTitle("Optimus LAB · pruebas sintéticas")
-   .setSubtitle(highMeasure?"Perfiles 1/2/4/6/8 CPU condicionados a seguridad.":measure?"Perfiles 1/2/4 CPU condicionados a seguridad.":"Pruebas fijas y 3 repeticiones con 1 hilo CPU.")
+   .setSubtitle(highMeasure?"Perfiles 1/2/4/6/8 CPU condicionados a seguridad.":"Perfiles 1/2/4 CPU condicionados a seguridad.")
    .setAllowedAuthenticators(BIOMETRIC_STRONG)
    .setNegativeButton("Cancelar",getMainExecutor(),(d,w)->{if(request==epoch){++epoch;run.setEnabled(true);status.setText("Cancelado");}})
    .build().authenticate(auth,getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
     @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
      if(request!=epoch||isFinishing())return;
      if(result.getAuthenticationType()!=BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC){cancel("Denegado");return;}
-     startTests(measure,highMeasure);
+     startTests(highMeasure);
     }
     @Override public void onAuthenticationError(int code,CharSequence text){if(request==epoch){++epoch;run.setEnabled(true);status.setText("Autenticación no completada");}}
    });
@@ -132,7 +130,7 @@ public final class DiagnosticActivity extends Activity {
   }catch(Exception|LinkageError ignored){return SyntheticLab.Trial.error(threads);}
   finally{runningThreads=1;}
  }
- private void startTests(boolean measure,boolean highMeasure){
+ private void startTests(boolean highMeasure){
   int current=thermal();if(current<0||current>=PowerManager.THERMAL_STATUS_MODERATE){run.setEnabled(true);status.setText("Estado térmico no apto");return;}
   if(!CommanderActivity.BUSY.compareAndSet(false,true)){run.setEnabled(true);status.setText("Operación en curso");return;}
   final long id=CommanderActivity.NEXT.incrementAndGet();activeId=id;batchDeadline=SystemClock.elapsedRealtime()+BenchmarkPolicy.MAX_BATCH_MS;watch.removeCallbacks(monitor);watch.post(monitor);
@@ -164,7 +162,7 @@ public final class DiagnosticActivity extends Activity {
     boolean prior=ready&&!guardStopped&&SyntheticLab.PASS.equals(trials.get(SyntheticLab.TRIAL_NAMES[0]).state);
     for(int idx=3;idx<SyntheticLab.TRIAL_NAMES.length;idx++){
      int n=SyntheticLab.threadCount(idx);
-     boolean selected=n==1||(n<=4&&measure)||(n>4&&highMeasure);
+     boolean selected=n<=4||highMeasure;
      SyntheticLab.Trial t=!selected?SyntheticLab.Trial.skip("OPT_OUT",n):
           prior?runTrial(id,idx,highMeasure):SyntheticLab.Trial.skip("BASELINE_OR_PREVIOUS_FAIL",n);
      trials.put(SyntheticLab.TRIAL_NAMES[idx],t);

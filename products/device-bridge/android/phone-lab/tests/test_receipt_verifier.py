@@ -12,7 +12,31 @@ def full():
  p["runs"]={k:trial(n) for k,n in RUNS.items()};p["passed"]=23;p["skipped"]=0
  p["profile_medians"]={str(n):{"samples":3,"prefill_ms":700,"generation_ms":300,"total_ms":1120,"prefill_millitokens_per_s":100000,"generation_millitokens_per_s":20000,"total_millitokens_per_s":5357} for n in PROFILES}
  return p
+def opted_out_from(n):
+ p=full()
+ for k,threads in RUNS.items():
+  if k.startswith("qwen_parte_") and threads>=n:
+   p["runs"][k]={"state":"SKIPPED","reason":"OPT_OUT","threads":threads}
+ for threads in PROFILES:
+  if threads>=n:p["profile_medians"][str(threads)]={"samples":0}
+ p["skipped"]=3*sum(threads>=n for threads in PROFILES)
+ p["passed"]=23-p["skipped"]
+ return p
 class ReceiptTests(unittest.TestCase):
+ def test_standard_profiles_cannot_opt_out(self):
+  for n in (1,2,4):
+   with self.subTest(threads=n):
+    with self.assertRaisesRegex(ValueError,"opt-out"):verify(raw(envelope(opted_out_from(n))))
+ def test_quality_cannot_opt_out(self):
+  p=fake()
+  p["runs"]["qwen_integer_42_1t"]["reason"]="OPT_OUT"
+  with self.assertRaisesRegex(ValueError,"opt-out"):verify(raw(envelope(p)))
+ def test_high_profiles_may_opt_out(self):
+  for n in (6,8):
+   with self.subTest(threads=n):
+    p=opted_out_from(n)
+    self.assertEqual(verify(raw(envelope(p)))["passed"],p["passed"])
+
  def test_shape(self):self.assertEqual(verify(raw(envelope(fake())))["passed"],5)
  def test_full(self):self.assertEqual(verify(raw(envelope(full())))["passed"],23)
  def test_tamper(self):

@@ -33,6 +33,7 @@ def verify(raw:bytes)->dict:
   if type(t["threads"])is not int or t["threads"]!=n:raise ValueError("threads")
   if state=="SKIPPED":
    if reason not in SKIPS or set(t)!={"state","reason","threads"}:raise ValueError("skip")
+   if reason=="OPT_OUT" and n<=4:raise ValueError("standard profile opt-out")
   elif state=="FAIL" and reason=="ERROR":
    if set(t)!={"state","reason","threads"}:raise ValueError("error")
   elif state in {"PASS","FAIL"}:

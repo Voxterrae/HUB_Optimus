@@ -1,6 +1,6 @@
 # Recibo técnico LAB 0.2.5 candidato unsigned
 
-> **Recibo histórico de compilación.** Las comprobaciones que figuran debajo corresponden al candidato unsigned original, no a una compilación posterior. La corrección source-only del verificador host de JSON y la evidencia física posterior se documentan aparte en `EVIDENCE-HOST-VERIFIER-STRICT.md`. El APK no cambia ni se recompila.
+> **Recibo histórico de compilación.** Las comprobaciones que figuran debajo corresponden al candidato unsigned original, no a una compilación posterior. La corrección source-only del verificador host de JSON y la evidencia física posterior se documentan aparte en `EVIDENCE-HOST-VERIFIER-STRICT.md`. El APK no cambia ni se recompila. La corrección de revisión #2270 cambia además la selección de perfiles en DiagnosticActivity; este recibo y la prueba física 23/23 pertenecen exclusivamente al APK original con selección explícita de 2/4. No acreditan una nueva compilación Android ni una nueva instalación. Véase EVIDENCE.md.
 24/12/2026, Madrid. Base exacta Library fuente LAB0.2.4, SHA256 c0db38fc224540f7e0295e8cb137c6a1a4afd86b765edf824044b1109cc38c45. Autorizado laboratorio CPU cloud y candidato para decidir posteriormente. Ningún acceso al Xiaomi, X270, claves, firma, publicación ni Git writes.
 
 ## Artefacto
