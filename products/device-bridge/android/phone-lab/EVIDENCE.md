@@ -1,10 +1,30 @@
 # Review evidence — 2026-12-24, supervised private LAB
 
+## 0.2.5 — separate supervised experimental benchmark
+
+Development-signed APK SHA-256 `d9cff2efdb3e444b073c0a43ab2d8ce975410241fdbd578bc32183a31003abe0` (2,769,496 bytes), unsigned precursor SHA-256 `768d354a65f336688764a851d067db7675a87ce8554003b4b7177ea4dc26783f` (2,759,918 bytes). The signing receipt SHA-256 is `bbf7f770f0bf48eb64aec4451e2a341057c095a57afe5ac079563cd429179d34`; it records APK Signature Scheme v3, 5/5 original ZIP entries equal and update success, package `org.voxterrae.optimus.phone.lab2`, versionCode 7, 0.2.5-lab. Separate 0.1 application and existing models preserved. Development signing is not founder, device or hardware identity attestation. No APK, signing key, certificate material, device serial, private prompt or private log included. This proposal did not rebuild, sign or install an APK.
+
+Original sanitized receipt `fixtures/xiaomi-synthetic-v3.json`, SHA-256 `6648b7c98584e7db83bbd7ad43c385e4cbdba561b5d3b125657c0a20bc44c9b5`: **23/23 PASS, 0 FAIL, 0 SKIPPED** (five JSON fixtures, three fixed quality trials, fifteen fixed Spanish-record repeats). Five profiles each achieved three exact EOG results (9 generated tokens for the repeated workload). The receipt contains only allowlisted synthetic test states, counts and measurements, not prompts, raw model output or device identifiers. It is checksum-only, not signed or device attestation. The standalone v3 validator revalidated it, as did the separately hardened v2 validator for its historical fixture.
+
+| Threads | Samples | Median prefill ms | Median generation ms | Median native total ms | Median generation tokens/s |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 3/3 | 16,814 | 3,000 | 20,313 | 3.000 |
+| 2 | 3/3 | 12,103 | 1,588 | 14,084 | 5.667 |
+| 4 | 3/3 | 6,664 | 931 | 7,981 | 9.667 |
+| 6 | 3/3 | 4,950 | 686 | 6,074 | 13.119 |
+| 8 | 3/3 | 3,938 | 715 | 5,029 | 12.587 |
+
+In this one fixed short workload, 8 threads had the lowest total median, while 6 had the highest generation median. The maximum Android thermal status observed in the receipt was 0 (NONE: no reported throttling, not physical temperature). Profiles 6/8 are opt-in only after earlier exact PASS results and the additional battery/RAM/CPU/thermal guards. Each run reloads the model; ordering is fixed and the filesystem cache, frequencies and scheduling are not controlled. No sustained, cold-cache, long-text, GPU/NPU or cross-device performance claim. The host x86 validation is separate: 18/18 exact synthetic runs; 57/57 static/host contract cases before the source-only correction. See build receipts; these are prior evidence, not new compilation or device tests for the proposed repository delta.
+
+The strict host correction and regression tests are recorded in [EVIDENCE-HOST-VERIFIER-STRICT.md](EVIDENCE-HOST-VERIFIER-STRICT.md); there is no new APK or device test solely for this correction. The 0.2.4 evidence below is historical and retains its own original scope.
+
+## 0.2.4 — historical supervised experiment
+
 Candidate APK unsigned SHA-256 `470294f757f08f9791a86be14c5ef07efe8c6a908640233d3abe8650fc364288`; durably development-signed APK SHA-256 `19abace65bf19ba86083f209de679f343a1d6adcb35cd314cf1d2d179e820e5a` (2,765,400 B, APK Signature Scheme v3). APKs/publisher keys are not included. App package `org.voxterrae.optimus.phone.lab2`, versionCode 6 / 0.2.4-lab. Existing 0.1 installation and Thinking file preserved. Signature is laboratory code signing, not founder-key attestation. Installation confirmed on one supervised ARM64 Android target; no device serial, owner identity data or private logs included.
 
 ## Actual Android fixture result
 
-Original sanitized receipt `fixtures/xiaomi-synthetic-v2.json` SHA-256 `255b9222dd9fcd85f43a242d82a9af4c32d3004d4ba05f78194e7fb0fef6f030`. The app payload is checksum-only, not signed. Read-back via authorized USB provider and validated with `tests/verify_synthetic_receipt.py`. **10/10 passed; 0 failed; 0 skipped** (five JSON fixtures; five Instruct fixed inference trials). All five generation trials reached EOG. Positive USB dispatch after foreground arming, user-presence biometric callback, explicit one-use receive grant, and consumed-grant denial were observed. Three negative USB controls passed (unarmed request, receipt without consent, unexpected argument rejection); the repeated read after one-use grant was denied. This shows the scoped LAB path, not device-wide protection.
+Original sanitized receipt `fixtures/xiaomi-synthetic-v2.json` SHA-256 `255b9222dd9fcd85f43a242d82a9af4c32d3004d4ba05f78194e7fb0fef6f030`. The app payload is checksum-only, not signed. Read-back via authorized USB provider and validated with the v2 verifier (now `tests/verify_synthetic_receipt_v2.py`). **10/10 passed; 0 failed; 0 skipped** (five JSON fixtures; five Instruct fixed inference trials). All five generation trials reached EOG. Positive USB dispatch after foreground arming, user-presence biometric callback, explicit one-use receive grant, and consumed-grant denial were observed. Three negative USB controls passed (unarmed request, receipt without consent, unexpected argument rejection); the repeated read after one-use grant was denied. This shows the scoped LAB path, not device-wide protection.
 
 | Fixed trial | Threads | Prompt/generated tokens | Load ms | Prepare ms | Prefill ms | Generation ms | Total ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -14,10 +34,17 @@ Original sanitized receipt `fixtures/xiaomi-synthetic-v2.json` SHA-256 `255b9222
 | Integer 42 | 2 | 72/2 | 187 | 36 | 6058 | 304 | 6586 |
 | Integer 42 | 4 | 72/2 | 277 | 48 | 5144 | 183 | 5654 |
 
-Same integer fixture: 4 threads reduced native total by 36.5% vs 1 (one sample/profile; not sustained/cold benchmark). Android thermal status 0 throughout sampled interval; app RSS approximately 2.7 GB, observed CPU ~100/207/400% in three profiles. End-of-test battery 29.7 C, level 80%; battery charging. Values observed in a single controlled session, not device certification or guarantee. Loading may benefit from page cache; do not compare host and phone timings directly or generalize. Six/eight thread, GPU/NPU, longer generation, sustained thermal/power, repeatability, other devices and privacy/security testing remain unverified.
+Same integer fixture: 4 threads reduced native total by 36.5% vs 1 (one sample/profile; not sustained/cold benchmark). Android thermal status 0 throughout sampled interval; app RSS approximately 2.7 GB, observed CPU ~100/207/400% in three profiles. End-of-test battery 29.7 C, level 80%; battery charging. Values observed in a single controlled session, not device certification or guarantee. Loading may benefit from page cache; do not compare host and phone timings directly or generalize. At the 0.2.4 checkpoint, six/eight thread, GPU/NPU, longer generation, sustained thermal/power, repeatability, other devices and privacy/security testing remained unverified.
 
 ## Contrasts and limitations
 
 0.2.3 historical original receipt SHA-256 `f2cbf662b7e21568b60ee1da052dbe3738bc6565cb181b922fd20e640f754b27`: 5/6 (Qwen Thinking fixed integer FAIL, 0 skipped), with manual 64-token incomplete 20.117 s; host reproduced Thinking-only limitation. Instruct preliminary host comparison 3/3 EOG but 2/3 exact (different ambiguous color question failed); no factual reliability claim. Host actual 0.2.4 harness 5/5 exact (same three fixed formats plus 2/4 threads) on x86_64; not mobile. Build static/host 27/27 (10 source, 4 wrapper, 5 receipt, 8 frame). The preceding 0.2.2 NPE on real Android was corrected by 0.2.3, which remained open after launch; 0.2.4 launch confirmed, not a timed cold boot measure.
 
 No AGI, mobile runtime guarantee, general remote management, arbitrary input over USB, enabled background operations, cross-device cryptographic binding, durable revocation, hardware/owner signature, PQX or deployment. Existing ADB remains separately authorized; stronger Device Bridge security requirements are not satisfied. No repository CI, signature of a Git commit, merger, deployed service or public issue assertion follows from these receipts.
+
+
+### PR #2270 — correction of the benchmark selection contract (24 Dec 2026)
+
+The original development-signed APK and the 23/23 physical receipt above are unchanged historical evidence. The reviewed source at parent `5dac0ee4d337b1947b14d9065e84d159f5b6db4d` incorrectly made 2/4 optional and the verifier accepted omitted standard profiles. Review discussions: [runner](https://github.com/Voxterrae/HUB_Optimus/pull/2270#discussion_r5049515019), [verifier](https://github.com/Voxterrae/HUB_Optimus/pull/2270#discussion_r5049515056). Owner authorized a correction and integration subject to clean CI. The candidate removes the 2/4 checkbox, selects 1/2/4 for the biometric-authorized batch, retains the separate unchecked 6/8 opt-in and all preceding-PASS, RAM, thermal, battery, CPU, timing, cancellation and USB protections. The strict v3 verifier denies OPT_OUT for any 1/2/4 run, including the quality fixture; it preserves legitimate model/guard/previous-failure skips and 6/8 opt-outs. The v2 verifier remains unchanged.
+
+RED (Debian): three standard-profile opt-out mutations and the quality opt-out test were accepted by the former verifier; the source contract for default 1/2/4 failed. GREEN: 43/43 focused Python unittest methods, including the additional standard-profile and quality negative cases and 6/8 opt-out compatibility subcases. Independently revalidated original exact v2 fixture 10/10 and v3 fixture 23/23 (hashes unchanged); the pure JVM benchmark policy suite passed 20/20 using JDK 21 with `--release 17`, and the C++ host profile-frame and direct-response tests passed 8/8 and 5/5 respectively. No corrected APK was built, installed, or tested on Android; full repository CI must validate the new signed commit, and future device validation requires a separately versioned and authorized update.

@@ -7,6 +7,7 @@ class SourceContract(unittest.TestCase):
   root=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
   self.assertEqual({'android.permission.USE_BIOMETRIC'}, {p.attrib[A+'name'] for p in root.findall('uses-permission')})
   app=root.find('application')
+  self.assertEqual('Optimus Phone LAB 0.2.5',app.attrib[A+'label'])
   for key in ['allowBackup','debuggable','usesCleartextTraffic']:self.assertEqual('false',app.attrib[A+key])
   self.assertEqual([],app.findall('service')+app.findall('receiver'))
   self.assertEqual(3,len(app.findall('activity')))
@@ -56,11 +57,27 @@ class SourceContract(unittest.TestCase):
   for token in ['WeakReference','foreground.get()!=who','60000','armedUntil=0','receiptUntil=0','consentedReceipt=null','target.runOnUiThread']:self.assertIn(token,gate)
  def test_diagnostic_scope(self):
   src=(J/'DiagnosticActivity.java').read_text()
-  for token in ['BIOMETRIC_STRONG','AUTHENTICATION_RESULT_TYPE_BIOMETRIC','startTests(measure)','CommanderActivity.BUSY.compareAndSet','CommanderActivity.verifyModelFile','CommanderActivity.ramOk','THERMAL_STATUS_MODERATE','nativeCancel(id)','FLAG_SECURE','ACTION_CREATE_DOCUMENT','pendingExport=receipt','SyntheticLab.QUESTIONS','SyntheticLab.receipt','prior?runTrial','BASELINE_OR_PREVIOUS_FAIL','LabUsbGate.arm','LabUsbGate.grantReceipt','LabUsbGate.leave']:self.assertIn(token,src)
-  for token in ['ProcessBuilder','Runtime.getRuntime','takePersistableUriPermission','setResult(','sendBroadcast(','java.net.','DEVICE_CREDENTIAL']:self.assertNotIn(token,src)
+  for token in ['BIOMETRIC_STRONG','AUTHENTICATION_RESULT_TYPE_BIOMETRIC','startTests(highMeasure)','CommanderActivity.BUSY.compareAndSet','CommanderActivity.verifyModelFile','CommanderActivity.ramOk','THERMAL_STATUS_MODERATE','nativeCancel(id)','FLAG_SECURE','ACTION_CREATE_DOCUMENT','pendingExport=receipt','SyntheticLab.QUESTIONS','SyntheticLab.receipt','prior?runTrial','BASELINE_OR_PREVIOUS_FAIL','LabUsbGate.arm','LabUsbGate.grantReceipt','LabUsbGate.leave']:self.assertIn(token,src)
+  for token in ['ProcessBuilder','Runtime.getRuntime','takePersistableUriPermission','setResult(','sendBroadcast(','java.net.','DEVICE_CREDENTIAL']:self.assertNotIn(token,src.replace('Runtime.getRuntime().availableProcessors()',''))
   fixture=(J/'SyntheticLab.java').read_text()
-  for token in ['json_false','json_zero','json_unavailable','json_invalid_rejected','json_duplicate_rejected','qwen_integer_42_1t','qwen_spanish_word_1t','qwen_instruction_1t','qwen_integer_42_2t','qwen_integer_42_4t','payload_sha256','checksum_only_not_signed','verde.','prueba local.']:self.assertIn(token,fixture)
+  for token in ['json_false','json_zero','json_unavailable','json_invalid_rejected','json_duplicate_rejected','qwen_integer_42_1t','qwen_spanish_word_1t','qwen_instruction_1t','qwen_parte_','profile_medians','thermal_peak_observed','payload_sha256','checksum_only_not_signed','verde.','prueba local.']:self.assertIn(token,fixture)
   self.assertNotIn('output_text',fixture);self.assertNotIn('device_serial',fixture)
+ def test_standard_profiles_selected_by_default(self):
+  src=(J/'DiagnosticActivity.java').read_text()
+  self.assertIn('boolean selected=n<=4||highMeasure;',src)
+  self.assertIn('final boolean highMeasure=high.isChecked()',src)
+  self.assertIn('high.setChecked(false)',src)
+  self.assertNotIn('speed.isChecked()',src)
+  self.assertNotIn('high.setEnabled(false)',src)
+  self.assertIn('startTests(highMeasure)',src)
+  self.assertIn('Perfiles 1/2/4 CPU condicionados a seguridad.',src)
+ def test_benchmark_gate(self):
+  src=(J/'DiagnosticActivity.java').read_text();p=(J/'BenchmarkPolicy.java').read_text()
+  for token in ['highMeasure','BatteryManager.BATTERY_PROPERTY_CAPACITY','availableProcessors()','peakThermal','watch.postDelayed(this,500)','BenchmarkPolicy.MAX_BATCH_MS','BenchmarkPolicy.PAUSE_MS','BenchmarkPolicy.allowed','THERMAL_STATUS_NONE','nativeCancel(id)','if(selected)prior=SyntheticLab.PASS.equals(t.state)']:
+   self.assertIn(token,src)
+  for token in ['{1,2,4,6,8}','HIGH_MIN_BATTERY=35','MAX_BATCH_MS=480000','PAUSE_MS=3000','thermal<0','threads>available','thermal==0']:
+   self.assertIn(token,p)
+  self.assertIn('_SC_NPROCESSORS_ONLN',(ROOT/'native/bridge.cpp').read_text())
  def test_fixture(self):
   import json
   d=json.loads((ROOT/'fixtures/synthetic-report.json').read_text())

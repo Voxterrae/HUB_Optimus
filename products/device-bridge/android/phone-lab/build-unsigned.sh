@@ -37,7 +37,7 @@ for activity in app.findall('activity'):
 m.write('build-apk/AndroidManifest.xml',encoding='utf-8',xml_declaration=True)
 PY
 "$bt/aapt2" compile --dir app/src/main/res -o build-apk/resources.zip
-"$bt/aapt2" link -I "$aj" --manifest build-apk/AndroidManifest.xml --min-sdk-version 30 --target-sdk-version 35 --version-code 6 --version-name 0.2.4-lab -A build-apk/assets -o build-apk/base.apk build-apk/resources.zip
+"$bt/aapt2" link -I "$aj" --manifest build-apk/AndroidManifest.xml --min-sdk-version 30 --target-sdk-version 35 --version-code 7 --version-name 0.2.5-lab -A build-apk/assets -o build-apk/base.apk build-apk/resources.zip
 find app/src/main/java -name '*.java' -print > build-apk/java-files.txt
 javac --release 17 -classpath "$aj" -g -d build-apk/classes @build-apk/java-files.txt
 jar cf build-apk/classes.jar -C build-apk/classes .
@@ -46,7 +46,7 @@ test -s build-apk/dex/classes.dex
 cp build-apk/base.apk build-apk/unsigned.apk
 cp build-apk/dex/classes.dex build-apk/stage/classes.dex
 (cd build-apk/stage && zip -q -9 -r ../unsigned.apk classes.dex lib)
-out=build-apk/Optimus-Phone-LAB-0.2.4-UNSIGNED.apk
+out=build-apk/Optimus-Phone-LAB-0.2.5-UNSIGNED.apk
 "$bt/zipalign" -f -P 16 4 build-apk/unsigned.apk "$out"
 "$bt/zipalign" -c -P 16 4 "$out"
 "$bt/aapt" dump permissions "$out"
