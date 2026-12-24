@@ -12,6 +12,7 @@
 #include <vector>
 #include <limits>
 #include <cstdint>
+#include <unistd.h>
 
 namespace {
 std::atomic<int64_t> cancelled_through{0};
@@ -39,7 +40,8 @@ std::string infer(const std::string&path,const std::string&prompt,Job&job,int ki
  std::unique_lock<std::mutex> busy(engine,std::try_to_lock);
  if(!busy.owns_lock())throw std::runtime_error("Motor ocupado");
  guard(job);
- if((kind!=0&&kind!=1)||!allowed_threads(threads))throw std::runtime_error("Perfil no permitido");
+ const long online=sysconf(_SC_NPROCESSORS_ONLN);
+ if((kind!=0&&kind!=1)||!allowed_threads(threads)||online<threads)throw std::runtime_error("Perfil no permitido");
  auto started=Clock::now();
  std::call_once(init_once,[]{llama_log_set([](ggml_log_level,const char*,void*){},nullptr);llama_backend_init();});
  auto mp=llama_model_default_params();

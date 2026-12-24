@@ -7,7 +7,7 @@ int main(){
  assert(profile_prompt(p,1)==p+"<think>\n");
  bool reject=false;try{profile_prompt("bad",0);}catch(...){reject=true;}assert(reject);
  reject=false;try{profile_prompt(p,2);}catch(...){reject=true;}assert(reject);
- assert(allowed_threads(1)&&allowed_threads(2)&&allowed_threads(4)&&!allowed_threads(0)&&!allowed_threads(8));
+ assert(allowed_threads(1)&&allowed_threads(2)&&allowed_threads(4)&&!allowed_threads(0)&&allowed_threads(6)&&allowed_threads(8)&&!allowed_threads(3)&&!allowed_threads(9));
  RunMetrics m{72,2,100,10,200,30,340};
  auto a=metrics_frame("42",true,m);
  assert(a.size()==31&&a[0]==0&&a.substr(29)=="42");

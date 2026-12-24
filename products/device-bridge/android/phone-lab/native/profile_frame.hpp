@@ -10,7 +10,7 @@ inline std::string profile_prompt(std::string rendered,int kind){
  if(kind==1)return rendered+"<think>\n"; // Thinking 2507, authentic open reasoning suffix.
  throw std::runtime_error("Perfil de modelo no permitido");
 }
-inline bool allowed_threads(int n){return n==1||n==2||n==4;}
+inline bool allowed_threads(int n){return n==1||n==2||n==4||n==6||n==8;}
 struct RunMetrics {uint32_t prompt_tokens, generated_tokens, load_ms, prepare_ms, prefill_ms, generation_ms,total_ms;};
 inline void append_be32(std::string&s,uint32_t v){
  for(int i=24;i>=0;i-=8)s.push_back(static_cast<char>((v>>i)&0xff));

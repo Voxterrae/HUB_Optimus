@@ -14,5 +14,5 @@ class DirectResponseContract(unittest.TestCase):
   self.assertIn('Límite de 64 tokens · respuesta incompleta',src);self.assertIn('Sin respuesta final',src);self.assertIn('!result.eog',src)
  def test_update_preserves_application_id_and_increments_version(self):
   s=(ROOT/'build-unsigned.sh').read_text()
-  self.assertIn("org.voxterrae.optimus.phone.lab2",s);self.assertIn('--version-code 6 --version-name 0.2.4-lab',s);self.assertNotIn('BASE_APK',s)
+  self.assertIn("org.voxterrae.optimus.phone.lab2",s);self.assertIn('--version-code 7 --version-name 0.2.5-lab',s);self.assertNotIn('BASE_APK',s)
 if __name__=='__main__': unittest.main()
