@@ -1,4 +1,7 @@
 # Recibo técnico LAB 0.2.4 unsigned
+
+**Recibo histórico de compilación, anterior a la instalación y las pruebas en el dispositivo.** Las cifras y límites que siguen corresponden a ese momento. Para la evidencia posterior en Android supervisado, consultar [EVIDENCE.md](EVIDENCE.md).
+
 24/12/2026, Madrid. Base fuente exacta LAB0.2.3 SHA256 508812b5458222befac7421daedd197a2f2d096551a19b29145d0fa83a55c03f. Propietario autorizó dos modelos, medidas CPU 1/2/4 y diagnóstico USB restringido.
 
 ## Artefacto exacto

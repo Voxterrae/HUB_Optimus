@@ -19,4 +19,19 @@ class ReceiptTests(unittest.TestCase):
  def test_profile_order(self):
   p=fake();p["runs"]["qwen_integer_42_2t"]={"state":"FAIL","reason":"ERROR","threads":2};p["failed"]=1;p["skipped"]=4
   with self.assertRaises(ValueError):verify(raw(envelope(p)))
+ def assert_duplicate_payload_rejected(self,s):
+  e=envelope(fake());e["payload_json"]=s;e["payload_sha256"]=hashlib.sha256(s.encode()).hexdigest()
+  with self.assertRaisesRegex(ValueError,"duplicate JSON key"):verify(raw(e))
+ def test_duplicate_envelope(self):
+  e=raw(envelope(fake()))
+  with self.assertRaisesRegex(ValueError,"duplicate JSON key"):verify(b'{"payload_sha256":"invalid",'+e[1:])
+ def test_duplicate_payload(self):
+  s=envelope(fake())["payload_json"]
+  self.assert_duplicate_payload_rejected('{"passed":999,'+s[1:])
+ def test_duplicate_nested_check(self):
+  s=envelope(fake())["payload_json"]
+  self.assert_duplicate_payload_rejected(s.replace('"checks":{','"checks":{"json_false":"FAIL",',1))
+ def test_duplicate_nested_run(self):
+  s=envelope(fake())["payload_json"]
+  self.assert_duplicate_payload_rejected(s.replace('"qwen_integer_42_1t":{','"qwen_integer_42_1t":{"threads":99,',1))
 if __name__=="__main__":unittest.main()

@@ -6,13 +6,19 @@ RUNS={"qwen_integer_42_1t":1,"qwen_spanish_word_1t":1,"qwen_instruction_1t":1,"q
 MODEL="85e4a5b7b8ef0e48af0e8658f5aaab9c2324c76c1641493f4d1e25fce54b18b9"
 METRICS={"stop_reason","prompt_tokens","generated_tokens","load_ms","prepare_ms","prefill_ms","generation_ms","total_ms"}
 SKIPS={"MODEL_MISSING","GUARD","MODEL_INVALID","OPT_OUT","BASELINE_OR_PREVIOUS_FAIL"}
+def reject_duplicate_keys(pairs):
+ result={}
+ for key,value in pairs:
+  if key in result:raise ValueError("duplicate JSON key")
+  result[key]=value
+ return result
 def verify(raw:bytes)->dict:
  if len(raw)>16384:raise ValueError("receipt too large")
- e=json.loads(raw)
+ e=json.loads(raw,object_pairs_hook=reject_duplicate_keys)
  if set(e)!={"payload_json","payload_sha256","integrity_note"} or e["integrity_note"]!="checksum_only_not_signed":raise ValueError("unexpected envelope")
  payload=e["payload_json"]
  if not isinstance(payload,str) or hashlib.sha256(payload.encode()).hexdigest()!=e["payload_sha256"]:raise ValueError("checksum mismatch")
- p=json.loads(payload)
+ p=json.loads(payload,object_pairs_hook=reject_duplicate_keys)
  if set(p)!={"schema","app_version","version_code","biometric_gate","model_sha256","checks","runs","passed","failed","skipped","total"}:raise ValueError("unexpected payload")
  if (p["schema"],p["app_version"],p["version_code"],p["biometric_gate"],p["model_sha256"],p["total"])!=("optimus.lab.synthetic.v2","0.2.4-lab",6,"ANDROID_STRONG_CALLBACK",MODEL,10):raise ValueError("wrong contract")
  checks,runs=p["checks"],p["runs"]
