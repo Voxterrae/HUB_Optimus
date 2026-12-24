@@ -1,0 +1,9 @@
+build-apk/
+build-native/
+__pycache__/
+*.apk
+*.gguf
+*.p12
+*.jks
+*.keystore
+*.log

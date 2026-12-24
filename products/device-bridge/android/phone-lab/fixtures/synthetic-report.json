@@ -1,0 +1,1 @@
+{"device_id":"synthetic-lab-01","observed_at":"2026-12-24T00:00:00+00:00","policy_revision":0,"metrics":{"writes_paused":{"value":false,"unit":null,"source":"sintético","availability":"available"},"battery_level":{"value":0,"unit":"%","source":"sintético","availability":"available"},"thermal":{"value":null,"unit":"°C","source":"sintético","availability":"unavailable"}}}
