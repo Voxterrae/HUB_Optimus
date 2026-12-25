@@ -53,7 +53,7 @@ public final class CommanderActivity extends Activity {
   LinearLayout layout=new LinearLayout(this);
   layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(22),dp(26),dp(22),dp(26));
   layout.setBackgroundColor(Color.rgb(8,23,34));scroll.addView(layout);
-  TextView brand=new TextView(this);brand.setText("HUB_OPTIMUS / COMMANDER LAB 0.2.5");brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
+  TextView brand=new TextView(this);brand.setText("HUB_OPTIMUS / COMMANDER LAB 0.2.6");brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
   TextView title=new TextView(this);title.setText("Qwen local · ARM64 CPU");title.setTextSize(27);title.setTextColor(Color.WHITE);title.setAccessibilityHeading(true);layout.addView(title);
   TextView desc=new TextView(this);desc.setText("Dos modelos separados · 2,50 GB cada uno\nInstruct directo / Thinking razonamiento. Sin red, shell, ADB, Astra ni GPU. Respuesta no verificada.");desc.setTextSize(15);desc.setTextColor(Color.rgb(176,207,222));layout.addView(desc);
   profileChoice=new Spinner(this);ArrayAdapter<String> pa=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{ModelProfile.INSTRUCT.label,ModelProfile.THINKING.label});profileChoice.setAdapter(pa);profileChoice.setContentDescription("Perfil de modelo local");profileChoice.setSelection(0);layout.addView(profileChoice);

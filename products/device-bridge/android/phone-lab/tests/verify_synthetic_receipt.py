@@ -24,7 +24,9 @@ def verify(raw:bytes)->dict:
  if not isinstance(payload,str) or hashlib.sha256(payload.encode()).hexdigest()!=e["payload_sha256"]:raise ValueError("checksum mismatch")
  p=json.loads(payload,object_pairs_hook=reject_duplicate_keys)
  if set(p)!={"schema","app_version","version_code","biometric_gate","model_sha256","checks","runs","profile_medians","passed","failed","skipped","total"}:raise ValueError("unexpected payload")
- if (p["schema"],p["app_version"],p["version_code"],p["biometric_gate"],p["model_sha256"],p["total"])!=("optimus.lab.synthetic.v3","0.2.5-lab",7,"ANDROID_STRONG_CALLBACK",MODEL,23):raise ValueError("wrong contract")
+ # Same v3 schema; retain the exact historical 0.2.5 pair and the 0.2.6 build pair.
+ if (p["schema"],p["biometric_gate"],p["model_sha256"],p["total"])!=("optimus.lab.synthetic.v3","ANDROID_STRONG_CALLBACK",MODEL,23):raise ValueError("wrong contract")
+ if type(p["version_code"]) is not int or (p["app_version"],p["version_code"]) not in (("0.2.5-lab",7),("0.2.6-lab",8)):raise ValueError("wrong version pair")
  checks,runs=p["checks"],p["runs"]
  if set(checks)!=JSON_NAMES or any(v not in {"PASS","FAIL"} for v in checks.values()) or set(runs)!=set(RUNS):raise ValueError("unexpected check")
  states=list(checks.values())
