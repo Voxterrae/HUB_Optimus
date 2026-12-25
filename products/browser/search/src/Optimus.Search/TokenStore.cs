@@ -77,9 +77,26 @@ public static class TokenStore
         ? (exception.HResult & 0xffff) is 32 or 33
         : exception.HResult is 11 or 35; // EWOULDBLOCK on Linux and macOS.
 
+    // Windows can expose the published name before the sharing conflict clears.
+    // Retry only opening the existing file; never create or replace it here.
+    private static async Task<FileStream> OpenExistingTokenAsync(string path, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try { return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128, FileOptions.Asynchronous); }
+            catch (IOException ex) when (OperatingSystem.IsWindows() &&
+                (ex.HResult & 0xffff) == 32 && Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(1))
+            {
+                await Task.Delay(25, cancellationToken);
+            }
+        }
+    }
+
     private static async Task<string> ReadAsync(string path, CancellationToken cancellationToken)
     {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 128, FileOptions.Asynchronous);
+        await using var stream = await OpenExistingTokenAsync(path, cancellationToken);
         var bytes = await BoundedRead.ReadAsync(stream, 64, cancellationToken);
         var token = Encoding.ASCII.GetString(bytes);
         if (!IsValid(token)) throw new InvalidDataException("Invalid token file.");

@@ -254,6 +254,41 @@ Test("web API successful loopback provider fixture returns Optimus protocol and 
     using var json=JsonDocument.Parse(await response.Content.ReadAsStringAsync());Equal("help",json.RootElement.GetProperty("query").GetString());Equal(1,json.RootElement.GetProperty("optimus").GetProperty("version").GetInt32());Equal("web",json.RootElement.GetProperty("optimus").GetProperty("scope").GetString());
     var result=json.RootElement.GetProperty("results")[0];Equal("https://example.org/result",result.GetProperty("url").GetString());Equal("SearXNG",result.GetProperty("source").GetString());Equal("<b>inert remote text</b>",result.GetProperty("content").GetString());
 });
+if (OperatingSystem.IsWindows()) Test("existing token read waits for Windows sharing conflict without replacing file", async () => {
+    var path = FilePath("windows-existing-reader/service.token");
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    var expected = new string('a', 64);
+    await File.WriteAllTextAsync(path, expected);
+    Task<string> pending;
+    using (var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+    {
+        pending = TokenStore.LoadOrCreateAsync(path);
+        if (pending.IsCompleted) await pending;
+        True(!pending.IsCompleted);
+    }
+    Equal(expected, await pending);
+    Equal(expected, await File.ReadAllTextAsync(path));
+    True(!File.Exists(path + ".lock"));
+});
+if (OperatingSystem.IsWindows()) Test("existing token read cancels during a Windows sharing conflict", async () => {
+    var path = FilePath("windows-existing-reader-cancel/service.token");
+    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+    var expected = new string('b', 64);
+    await File.WriteAllTextAsync(path, expected);
+    using (var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+    using (var cts = new CancellationTokenSource())
+    {
+        var pending = TokenStore.LoadOrCreateAsync(path, cts.Token);
+        if (pending.IsCompleted) await pending;
+        True(!pending.IsCompleted);
+        cts.Cancel();
+        var cancelled = false;
+        try { await pending; } catch (OperationCanceledException) { cancelled = true; }
+        True(cancelled);
+    }
+    Equal(expected, await File.ReadAllTextAsync(path));
+    True(!File.Exists(path + ".lock"));
+});
 Test("token concurrent creation converges and never overwrites invalid files", async () => {
     for(var round=0;round<20;round++) {
         var concurrentPath=FilePath($"race-{round}/service.token");
