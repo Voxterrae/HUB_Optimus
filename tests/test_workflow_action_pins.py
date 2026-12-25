@@ -39,8 +39,8 @@ EXPECTED_ACTION_PINS = {
         "v6.0.0",
     ),
     "actions/upload-pages-artifact": (
-        "fc324d3547104276b827a68afc52ff2a11cc49c9",
-        "v5.0.0",
+        "184611a949513b20f61dfa428290541c8711cfdf",
+        "v5.0.1",
     ),
     "actions/upload-artifact": (
         "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
