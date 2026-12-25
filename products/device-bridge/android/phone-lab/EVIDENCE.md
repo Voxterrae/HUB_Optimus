@@ -1,3 +1,25 @@
+# Review evidence — 2026-12-25, supervised private LAB 0.2.7
+
+## 0.2.7 — split prefill/generation experiment
+
+The exact private cross-built source checkpoint SHA-256 `0d5415da7a465776389b25ea6279962b7e9dfa2a81df9aa2bb43d9734b88413f` (64,005 bytes) and unsigned APK SHA-256 `57e05c3722299d81d8e13d84abb493f6a1a709ce4898de7bb4adde3871f3c873` (2,762,984 bytes) are documented in [BUILD-RECEIPT-0.2.7.md](BUILD-RECEIPT-0.2.7.md). The latter is deliberately preserved as a historical pre-sign and pre-device record. The original build used the exact 0.2.6 private source archive, SHA-256 `13ab4a645b4a173e653c756cfe718cae06a76245d1aa9b009db7064bc99afed1`. The current repository proposal is based on PR #2272 head `79f66e97c3b3064cf16ed0c5cac96caaff81b27c`, root tree `9eaf6437ae40216ecd48cfcd48f09132e79c0789`, then open and not merged. It preserves all earlier evidence; the compiled implementation and test files are byte-identical to the build checkpoint. Archive hashes are not commit/tree hashes.
+
+A subsequent, separately authorized development-signed APK (package unchanged, versionCode 9 / 0.2.7-lab) was tested in one supervised handset session. Reported signed APK SHA-256 `342976cce419b7e224267ffd517600744d146373f26a7245515b0a15c227c1ba`, 2,769,496 bytes. Development signing is not device or founder attestation. The original sanitized receipt [xiaomi-synthetic-v4-0.2.7.json](fixtures/xiaomi-synthetic-v4-0.2.7.json), SHA-256 `b72715b3f2e367eadfccc2c7c4ea3d087196163d6f80dca3b360afdeaa4c8e05`, 10,497 bytes, passes the separate strict v4 verifier with **23 PASS, 0 FAIL, 0 SKIPPED** (5 JSON checks, 3 quality runs and 15 repeated runs). All 18 inference trials reached exact EOG. All three opt-ins were true. Checksum-only; not a signed attestation. No APK, key, certificate material, device ID, user text, real prompt or private logs included.
+
+| Batch / generation threads | Samples | Prefill median ms | Gen median ms | Total median ms | Total range ms | Gen median tokens/s |
+|---|---:|---:|---:|---:|---:|---:|
+| 4 / 4 | 3/3 | 8640 | 994 | 10037 | 7853–10096 | 9.054 |
+| 6 / 4 | 3/3 | 5183 | 989 | 6601 | 6468–6796 | 9.100 |
+| 6 / 6 | 3/3 | 5194 | 683 | 6273 | 5884–6676 | 13.177 |
+| 8 / 4 | 3/3 | 3895 | 989 | 5261 | 5243–7287 | 9.100 |
+| 8 / 8 | 3/3 | 4111 | 672 | 5173 | 5125–5273 | 13.392 |
+
+Every repeated trial used 99 prompt tokens and 9 generated tokens. Medians are across the three exact EOG repeats of each pair. The deterministic blocks ABCDE, BCDEA, CDEAB reduce some order confounding but are not fully counterbalanced, randomized or thermally controlled. The 8/8 median total is 48.5% lower than 4/4 within this session (denominator 10037 ms); the 88 ms difference from 8/4 is small with overlapping ranges. 8/4 prefill was faster by median but its total range broader; no sustained or generalized winner claimed. Maximum observed Android thermal status 0 (NONE, no reported throttling, not temperature or certification); separate end-of-test report 34.9 °C battery sensor and 78% battery, not part of the receipt. Each run reloads the model, with OS page cache, frequencies and scheduling uncontrolled. No cross-device, long-text, sustained, cold-cache, GPU/NPU, power, security or production claims.
+
+The original cross-build passed 152/152 focused host/static checks (67 Python unittest methods, 60 JVM pure-policy checks, 25 C++ checks); no model inference on host. This repository-delta validation separately repeated 152/152 focused host/static checks: 67 Python unittest methods, 25 C++ checks (-std=c++17 -Wall -Wextra -Werror), and 60 JVM pure-policy checks using host JDK 21 compiler module with -source 17 -target 17 (host libraries; --release 17 unavailable; not the original JDK 17 toolchain). It also revalidated all five physical fixture files with their matching verifiers (historical v2 10/10; original v3 23/23; 0.2.6 standard 17 PASS/6 OPT_OUT; 0.2.6 high 23/23; v4 23/23). These are receipt revalidations, not new physical trials. No APK rebuild or new phone tests. The present v4 receipt is distinct from earlier fixtures and the pre-device build receipt's synthetic extreme mock fixture. All historical v2/v3 fixtures and verifiers remain unchanged. The historical 0.2.6 and earlier evidence follows.
+
+---
+
 # Review evidence — 2026-12-24/25, supervised private LAB
 
 ## 0.2.6 — version-only build of the corrected selection contract
