@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 VERSION = '0.3.3_alpha'
 ROOT = f'Optimus_Browser_{VERSION}'
 ARCHIVE = f'Optimus_Browser_Windows_{VERSION}.zip'
+NET11_ARCHIVE = f'Optimus_Browser_Windows_{VERSION}_net11.zip'
 # Exact output of the real catalog importer for the frozen 0.3.3 public help.
 # Linux emits LF; native Windows emits CRLF. Only those two observed byte streams qualify.
 # Updating release content requires a reviewed pin update; user imports remain unrestricted.
@@ -37,6 +38,37 @@ OFFICIAL_RUNTIME_FILES = {
     'search/microsoft.extensions.configuration.usersecrets.dll':
         '9b8e836f6fe0db69b4c5b7bbfab5445e886560099000e625078dfa9ac271f0f1',
 }
+# Official .NET 11.0.0 bytes are separate from the retained .NET 10 profile.
+# See docs/third-party/net11/PROVENANCE.md. Neither map is a global exemption.
+NET11_RUNTIME_FILES = {
+    'search/microsoft.aspnetcore.authentication.bearertoken.dll':
+        '73e26d6e47a415ae87c087e2d2aaa188535bb215d972b3d619d7b285082c88a0',
+    'search/microsoft.extensions.configuration.usersecrets.dll':
+        '58a03642197353d21f5c120790c7a0d9b5bf5c7f9dd4e0d4d58f83b6095d8aef',
+}
+NET11_NOTICE_FILES = {
+    'third-party/NETCore.LICENSE.txt':
+        '7f6839a61ce892b79c6549e2dc5a81fdbd240a0b260f8881216b45b7fda8b45d',
+    'third-party/NETCore.THIRD-PARTY-NOTICES.txt':
+        '5e8ef9298926626681f96ec65baa4a7a5cb79d3651aef9357e2f118fd4d6b301',
+    'third-party/ASPNetCore.LICENSE.txt':
+        'cfc21f5e8bd655ae997eec916138b707b1d290b83272c02a95c9f821b8c87310',
+    'third-party/ASPNetCore.THIRD-PARTY-NOTICES.txt':
+        'fe970484b338399def0b81b24d8a6005122d5c9f559a257c2ad22cbb83644cab',
+    'third-party/WindowsDesktop.LICENSE.txt':
+        'ae48df11a335dc1a615f4f938b69cba73bcf4485c4f97af49b38efb0f216353b',
+}
+RUNTIME_VERSIONS = {'net10': '10.0.14', 'net11': '11.0.0'}
+
+
+def runtime_files(profile):
+    if profile == 'net10':
+        return OFFICIAL_RUNTIME_FILES
+    if profile == 'net11':
+        return NET11_RUNTIME_FILES
+    raise PackagingError('Unsupported runtime profile')
+
+
 KEY_PATTERNS = [
     re.compile(rb'\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}'),
     re.compile(rb'\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,})'),
@@ -96,7 +128,7 @@ def safe_path(name):
     return path
 
 
-def check_name(name, *, publication_sha256=None):
+def check_name(name, *, publication_sha256=None, runtime_profile='net10'):
     parts = [p.lower() for p in safe_path(name).parts]
     leaf = parts[-1]
     if any(p in PRIVATE_DIRS for p in parts):
@@ -106,7 +138,7 @@ def check_name(name, *, publication_sha256=None):
             or re.search(r'(?:credentials?|secrets?|tokens?|passwords?)(?:[._-]|$)', leaf)
             or leaf in {'id_rsa', 'id_ed25519', 'cookies', 'login data', 'history', 'web data'}):
         if (publication_sha256 is None
-                or OFFICIAL_RUNTIME_FILES.get(name.casefold()) != publication_sha256):
+                or runtime_files(runtime_profile).get(name.casefold()) != publication_sha256):
             raise PackagingError(f'Suspicious secret filename refused: {name}')
 
 
@@ -191,7 +223,8 @@ def validate_bundled_index(data):
         raise PackagingError('Search/index.json must exactly match the frozen 0.3.3 public-help CLI output')
 
 
-def validate_binary(files):
+def validate_binary(files, runtime_profile='net10'):
+    expected_runtime = RUNTIME_VERSIONS[runtime_profile]
     required = ['Microsoft.Web.WebView2.Core.dll', 'PresentationFramework.dll', 'GUIA_0_3_3.md', 'Test-OptimusWindows.ps1', 'Diagnostics/Optimus.Core.dll', 'Diagnostics/PresentationFramework.dll', 'Diagnostics/UIAutomationClient.dll', 'Diagnostics/UIAutomationTypes.dll', 'Search/index.json',
                 'Search/README.md', 'Search/docs/PROTOCOL.md', 'Search/docs/VALIDATION.md', 'Search/docs/AI_GOVERNANCE_REVIEW.md']
     for prefix, assembly in (('', 'Optimus'), ('Search/', 'Optimus.SearchHost'), ('Diagnostics/', 'Optimus.Windows.Smoke')):
@@ -217,16 +250,32 @@ def validate_binary(files):
         if offset + 6 > len(pe) or pe[offset:offset+4] != b'PE\x00\x00' or struct.unpack_from('<H', pe, offset+4)[0] != 0x8664:
             raise PackagingError(f'{name} must have PE machine AMD64 (x64)')
         name = prefix + assembly + '.runtimeconfig.json'
-        options = json.loads(files[name]).get('runtimeOptions', {})
-        frameworks = options.get('includedFrameworks')
-        if (options.get('framework') or options.get('frameworks')
-                or not isinstance(options.get('tfm'), str) or not re.fullmatch(r'net10\.0(?:-windows.*)?', options['tfm'])
-                or not isinstance(frameworks, list)
-                or any(not any(isinstance(f, dict) and f.get('name') == expected
-                               and isinstance(f.get('version'), str) and re.fullmatch(r'10\.0\.\d+', f['version'])
-                               and (expected != 'Microsoft.AspNetCore.App' or f['version'] == '10.0.14')
-                               for f in frameworks) for expected in ('Microsoft.NETCore.App', framework))):
-            raise PackagingError(f'{name} must declare includedFrameworks for self-contained .NET 10 and {framework}')
+        config = json.loads(files[name])
+        options = config.get('runtimeOptions', {}) if isinstance(config, dict) else {}
+        frameworks = options.get('includedFrameworks') if isinstance(options, dict) else None
+        tfm = options.get('tfm') if isinstance(options, dict) else None
+        expected_names = {'Microsoft.NETCore.App', framework}
+        expected_tfms = {f'{runtime_profile}.0'}
+        if framework == 'Microsoft.WindowsDesktop.App':
+            expected_tfms.add(f'{runtime_profile}.0-windows')
+        if (not isinstance(options, dict) or 'framework' in options or 'frameworks' in options
+                or not isinstance(tfm, str)
+                or tfm not in expected_tfms
+                or not isinstance(frameworks, list) or len(frameworks) != 2
+                or any(not isinstance(f, dict) or not isinstance(f.get('name'), str)
+                       or f.get('version') != expected_runtime
+                       for f in frameworks)
+                or {f.get('name') for f in frameworks} != expected_names):
+            raise PackagingError(f'{name} must declare exactly the self-contained {expected_runtime} frameworks for {runtime_profile} and {framework}')
+    if runtime_profile == 'net11':
+        folded = {name.casefold(): data for name, data in files.items()}
+        for name, expected in NET11_RUNTIME_FILES.items():
+            if name not in folded or hashlib.sha256(folded[name]).hexdigest() != expected:
+                raise PackagingError(f'Reviewed .NET 11 runtime payload missing or changed: {name}')
+        for name, expected in NET11_NOTICE_FILES.items():
+            if name not in files or hashlib.sha256(files[name]).hexdigest() != expected:
+                raise PackagingError(f'Reviewed .NET 11 notice missing or changed: {name}')
+
 
 
 def collect_source(files, source, prefix):
@@ -246,7 +295,8 @@ def collect_source(files, source, prefix):
         raise PackagingError(f'No tracked source files found: {prefix}')
 
 
-def collect_binary(binary):
+def collect_binary(binary, runtime_profile='net10'):
+    allowed_runtime_files = runtime_files(runtime_profile)
     files = {}
     for path in sorted(binary.rglob('*')):
         name = path.relative_to(binary).as_posix()
@@ -261,21 +311,23 @@ def collect_binary(binary):
             raise PackagingError(f'Build/source directory in binary publication: {name}')
         data = read_file(binary, name)
         check_name(name, publication_sha256=hashlib.sha256(data).hexdigest()
-                   if name.casefold() in OFFICIAL_RUNTIME_FILES else None)
+                   if name.casefold() in allowed_runtime_files else None,
+                   runtime_profile=runtime_profile)
         files[name] = data
-    validate_binary(files)
+    validate_binary(files, runtime_profile)
     normalized = [name.casefold() for name in files]
     if len(set(normalized)) != len(normalized):
         raise PackagingError('Case-insensitive publication path collision')
     return files
 
 
-def collect(source, search_source, binary, metadata):
-    files = collect_binary(binary)
+def collect(source, search_source, binary, metadata, runtime_profile='net10'):
+    files = collect_binary(binary, runtime_profile)
     collect_source(files, source, 'Source/Windows/')
     collect_source(files, search_source, 'Source/Search/')
     files['LEEME.txt'] = LEEME.encode('utf-8')
     files['VALIDACION.md'] = (f"# Validación declarada — {VERSION}\n\n"
+        f"Perfil runtime verificado: `{runtime_profile}` / `{RUNTIME_VERSIONS[runtime_profile]}`\n\n"
         f"Commit nativo: `{metadata['source_commit']}`\n\n"
         f"Commit servicio: `{metadata['search_source_commit']}`\n\n"
         f"## Pruebas del servicio\n\n{metadata['search_tests']}\n\n"
@@ -328,6 +380,8 @@ def verify_zip(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--verify-publication', type=Path, help='Validate an existing publish tree without execution')
+    parser.add_argument('--runtime-profile', choices=tuple(RUNTIME_VERSIONS), default='net10',
+                        help='Reviewed runtime profile; .NET 11 requires explicit selection')
     for arg in ('source-root', 'search-source-root', 'binary-root', 'output-dir', 'metadata'):
         parser.add_argument('--'+arg, type=Path)
     args = parser.parse_args(argv)
@@ -342,7 +396,7 @@ def main(argv=None):
             binary = args.verify_publication.resolve()
             if not binary.is_dir():
                 raise PackagingError('Binary root must exist')
-            files = collect_binary(binary)
+            files = collect_binary(binary, args.runtime_profile)
             print(f'Verified publication ({len(files)} files); no executable was run')
             return 0
         source, search_source, binary, output = (p.resolve() for p in (args.source_root, args.search_source_root, args.binary_root, args.output_dir))
@@ -350,11 +404,12 @@ def main(argv=None):
             raise PackagingError('Source and binary roots must exist')
         if any(output.is_relative_to(p) for p in (source, search_source, binary)):
             raise PackagingError('Output must be outside the input roots')
-        files = collect(source, search_source, binary, load_metadata(args.metadata))
+        files = collect(source, search_source, binary, load_metadata(args.metadata), args.runtime_profile)
         output.mkdir(parents=True, exist_ok=True)
-        target = output/ARCHIVE
+        archive_name = NET11_ARCHIVE if args.runtime_profile == 'net11' else ARCHIVE
+        target = output/archive_name
         with tempfile.TemporaryDirectory(prefix='.optimus-package-', dir=output) as stage:
-            candidate = Path(stage)/ARCHIVE
+            candidate = Path(stage)/archive_name
             with zipfile.ZipFile(candidate, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
                 for name in sorted(files):
                     entry = zipfile.ZipInfo(ROOT+'/'+name, date_time=(1980,1,1,0,0,0))
@@ -364,10 +419,10 @@ def main(argv=None):
                     archive.writestr(entry, files[name], compresslevel=9)
             verify_zip(candidate)
             digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
-            checksum = Path(stage)/(ARCHIVE+'.sha256')
-            checksum.write_text(f'{digest}  {ARCHIVE}\n', encoding='ascii')
+            checksum = Path(stage)/(archive_name+'.sha256')
+            checksum.write_text(f'{digest}  {archive_name}\n', encoding='ascii')
             os.replace(candidate, target)
-            os.replace(checksum, output/(ARCHIVE+'.sha256'))
+            os.replace(checksum, output/(archive_name+'.sha256'))
         print(f'Created and verified {target.name} ({len(files)} files)')
         return 0
     except (PackagingError, OSError, ValueError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as exc:
