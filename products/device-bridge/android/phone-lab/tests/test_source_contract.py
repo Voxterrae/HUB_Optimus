@@ -7,7 +7,7 @@ class SourceContract(unittest.TestCase):
   root=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
   self.assertEqual({'android.permission.USE_BIOMETRIC'}, {p.attrib[A+'name'] for p in root.findall('uses-permission')})
   app=root.find('application')
-  self.assertEqual('Optimus Phone LAB 0.2.5',app.attrib[A+'label'])
+  self.assertEqual('Optimus Phone LAB 0.2.6',app.attrib[A+'label'])
   for key in ['allowBackup','debuggable','usesCleartextTraffic']:self.assertEqual('false',app.attrib[A+key])
   self.assertEqual([],app.findall('service')+app.findall('receiver'))
   self.assertEqual(3,len(app.findall('activity')))

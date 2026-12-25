@@ -83,7 +83,7 @@ final class SyntheticLab {
    runs.put(TRIAL_NAMES[i],t.sanitized());
    if(PASS.equals(t.state))pass++;else if(FAIL.equals(t.state))fail++;else if(SKIPPED.equals(t.state))skip++;else throw new IllegalArgumentException();
   }
-  JSONObject out=new JSONObject();out.put("schema","optimus.lab.synthetic.v3");out.put("app_version","0.2.5-lab");out.put("version_code",7);
+  JSONObject out=new JSONObject();out.put("schema","optimus.lab.synthetic.v3");out.put("app_version","0.2.6-lab");out.put("version_code",8);
   out.put("biometric_gate","ANDROID_STRONG_CALLBACK");out.put("model_sha256",ModelProfile.INSTRUCT.sha);
   out.put("checks",checksJson);out.put("runs",runs);out.put("profile_medians",summaries(trials));out.put("passed",pass);out.put("failed",fail);out.put("skipped",skip);out.put("total",JSON_NAMES.length+TRIAL_NAMES.length);
   String payload=out.toString();

@@ -35,7 +35,7 @@ public final class MainActivity extends Activity {
   brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
   TextView title=new TextView(this); title.setText("Optimus Phone");title.setTextSize(30);
   title.setTextColor(Color.WHITE);title.setAccessibilityHeading(true);title.setPadding(0,dp(9),0,dp(8));layout.addView(title);
-  TextView subtitle=new TextView(this);subtitle.setText("LAB 0.2.5 · Visor offline · Solo lectura\nCommander local en módulo separado.");
+  TextView subtitle=new TextView(this);subtitle.setText("LAB 0.2.6 · Visor offline · Solo lectura\nCommander local en módulo separado.");
   subtitle.setTextColor(Color.rgb(176,207,222));subtitle.setTextSize(15);layout.addView(subtitle);
   open=new Button(this);open.setText("Importar informe local JSON");open.setMinimumHeight(dp(56));open.setAllCaps(false);
   layout.addView(open);open.setOnClickListener(v->choose());

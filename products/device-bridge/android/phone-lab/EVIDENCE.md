@@ -1,4 +1,33 @@
-# Review evidence — 2026-12-24, supervised private LAB
+# Review evidence — 2026-12-24/25, supervised private LAB
+
+## 0.2.6 — version-only build of the corrected selection contract
+
+Source: merged main `178846ae42e17db7f72831464d945e882956512d` (#2270), root tree `705f6eaf11980b745578a58cbc304fb678a01621`, phone-lab tree `239a5e2368de45a4379bdefc18dbe63f580def74`. Built separately in the isolated lab with only version metadata and matching receipt-validator compatibility tests changed; source archive SHA-256 `13ab4a645b4a173e653c756cfe718cae06a76245d1aa9b009db7064bc99afed1`, build-only patch SHA-256 `efe0f28359777b97ab263c8c6dd71f069a3591740e471f674b927759f32ac4ce`. No new capability. Existing USB identity/foreground/one-use gates, biometric protection, exact model allowlist, native limits, guards and source files were retained. See [BUILD-RECEIPT-0.2.6.md](BUILD-RECEIPT-0.2.6.md), a pre-install historical build record.
+
+Unsigned APK SHA-256 `8d597237a5076e7c8f77cf842e485596ffb713e14516ce90e82294fbd09474c9`. The separately supervised development-signed APK SHA-256 was `5e9c3b03b9f7ae18681254fa6ebb155a7f4069bda5d21fe71ca1d7a9483b843a`, app package `org.voxterrae.optimus.phone.lab2`, versionCode 8 / 0.2.6-lab. Development signing is not a founder or hardware identity signature. The repository proposal includes no APK, certificate/key material, private logs, real model prompts or device identifiers.
+
+Both original sanitized synthetic receipts below were obtained in separate authorized supervised tests on 2026-12-25 and independently passed the strict v3 host validator, including exact version pair, recursive duplicate-key rejection, fixed schema/field allowlist, profile sequence, rates, medians and recomputed checksum. They are checksum-only, not signed attestation.
+
+| Physical session | Original receipt SHA-256 | PASS / FAIL / SKIPPED | EOG fixed trials |
+|---|---|---:|---:|
+| Standard, high-profile opt-in disabled | `f3a09172913c8579536ea8af50f692e87cc08f3baff9403dc7c2b37d772b941b` ([fixture](fixtures/xiaomi-synthetic-v3-0.2.6-standard.json)) | 17 / 0 / 6 | 12/12 |
+| High, separate opt-in enabled | `ae6e356677356a28df31294fc184b0c8f42017e64cb6569cde9385c6b5bb43e5` ([fixture](fixtures/xiaomi-synthetic-v3-0.2.6-high.json)) | 23 / 0 / 0 | 18/18 |
+
+The standard session completed five JSON fixtures, three quality trials and nine standard-profile repeated trials; all six skips were **OPT_OUT only for the three repetitions at 6 and 8 threads**. No 1/2/4 opt-out. The high session completed the same fixtures plus all six high-profile repeats. All selected repeated cases reached exact EOG. Each profile included three repeats of the same synthetic Spanish record (9 generated tokens), not a sustained/long-text workload.
+
+| Threads | Standard total median ms | Standard generation tokens/s | High median prefill ms | High median generation ms | High median total ms | High median generation tokens/s |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 21,035 | 4.377 | 17,852 | 2,097 | 20,380 | 4.291 |
+| 2 | 16,927 | 4.851 | 13,556 | 1,728 | 15,758 | 5.208 |
+| 4 | 9,679 | 8.946 | 7,380 | 945 | 8,703 | 9.523 |
+| 6 | OPT_OUT | — | 5,303 | 699 | 6,449 | 12.875 |
+| 8 | OPT_OUT | — | 4,198 | 841 | 5,450 | 10.701 |
+
+In the high session, 8 threads had the lowest total median, while 6 had the highest generation median. The maximum Android thermal status observed in both receipts was 0 (NONE: no reported throttling, not temperature or safety certification). In the high session, a separate end-of-test battery temperature observation was 34.4 °C; this value is not a CPU temperature and is not included in the synthetic receipt. Fixed order, model reload, OS cache and scheduling confound comparisons. No sustained/long-text, cross-device, GPU/NPU, factual inference, production or device-wide protection claims.
+
+The unsigned candidate's 76 focused host checks/methods passed (43 Python, 20 JVM, 5 legacy C++ and 8 profile-frame C++); C++/Java/D8/AAPT/zipalign, ARM64 ELF/manifest verified in that original build. The present repository-delta validation reran focused Python and receipt checks, **not** compilation, full repository CI, signing, installation or physical tests. Prior v2 and v3 fixtures remain unchanged and validate; the version bump uses exactly paired version values, no new schema or authority.
+
+The earlier 0.2.5/0.2.4 evidence and #2270 correction record below remain historical, including its pre-0.2.6 statement that no corrected APK had yet been built.
 
 ## 0.2.5 — separate supervised experimental benchmark
 

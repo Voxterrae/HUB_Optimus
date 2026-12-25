@@ -1,7 +1,7 @@
 import hashlib,json,unittest
 from verify_synthetic_receipt import verify,JSON_NAMES,RUNS,MODEL,PROFILES
 def fake():
- return {"schema":"optimus.lab.synthetic.v3","app_version":"0.2.5-lab","version_code":7,"biometric_gate":"ANDROID_STRONG_CALLBACK","model_sha256":MODEL,"checks":{n:"PASS" for n in JSON_NAMES},"runs":{k:{"state":"SKIPPED","reason":"MODEL_MISSING","threads":n} for k,n in RUNS.items()},"profile_medians":{str(n):{"samples":0} for n in PROFILES},"passed":5,"failed":0,"skipped":18,"total":23}
+ return {"schema":"optimus.lab.synthetic.v3","app_version":"0.2.6-lab","version_code":8,"biometric_gate":"ANDROID_STRONG_CALLBACK","model_sha256":MODEL,"checks":{n:"PASS" for n in JSON_NAMES},"runs":{k:{"state":"SKIPPED","reason":"MODEL_MISSING","threads":n} for k,n in RUNS.items()},"profile_medians":{str(n):{"samples":0} for n in PROFILES},"passed":5,"failed":0,"skipped":18,"total":23}
 def envelope(p):
  s=json.dumps(p,separators=(",",":"));return {"payload_json":s,"payload_sha256":hashlib.sha256(s.encode()).hexdigest(),"integrity_note":"checksum_only_not_signed"}
 def raw(e):return json.dumps(e).encode()
@@ -37,7 +37,15 @@ class ReceiptTests(unittest.TestCase):
     p=opted_out_from(n)
     self.assertEqual(verify(raw(envelope(p)))["passed"],p["passed"])
 
- def test_shape(self):self.assertEqual(verify(raw(envelope(fake())))["passed"],5)
+ def test_shape(self):
+  for name,code in (("0.2.5-lab",7),("0.2.6-lab",8)):
+   with self.subTest(version=name,code=code):
+    p=fake();p.update(app_version=name,version_code=code)
+    self.assertEqual(verify(raw(envelope(p)))["passed"],5)
+  for name,code in (("0.2.5-lab",8),("0.2.6-lab",7),("0.2.7-lab",9),("0.2.6-lab",8.0)):
+   with self.subTest(version=name,code=code):
+    p=fake();p.update(app_version=name,version_code=code)
+    with self.assertRaisesRegex(ValueError,"wrong version pair"):verify(raw(envelope(p)))
  def test_full(self):self.assertEqual(verify(raw(envelope(full())))["passed"],23)
  def test_tamper(self):
   e=envelope(fake());e["payload_sha256"]="0"*64

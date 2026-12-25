@@ -60,7 +60,7 @@ public final class DiagnosticActivity extends Activity {
   power=getSystemService(PowerManager.class);
   ScrollView scroll=new ScrollView(this);
   LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);layout.setPadding(dp(22),dp(26),dp(22),dp(26));scroll.addView(layout);
-  TextView brand=new TextView(this);brand.setText("HUB_OPTIMUS / LAB 0.2.5");brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
+  TextView brand=new TextView(this);brand.setText("HUB_OPTIMUS / LAB 0.2.6");brand.setTextColor(Color.rgb(57,196,234));brand.setTextSize(15);layout.addView(brand);
   TextView title=new TextView(this);title.setText("Pruebas sintéticas");title.setTextColor(Color.WHITE);title.setTextSize(28);title.setAccessibilityHeading(true);layout.addView(title);
   TextView desc=new TextView(this);desc.setText("5 pruebas JSON, 3 pruebas Qwen Instruct y 3 repeticiones por perfil 1/2/4 de un parte español sintético. Se comparan perfiles solo si pasa el anterior. Pausa 3 s entre ensayos; límite de lote 8 min. No se exportan prompts ni respuestas.");desc.setTextColor(Color.rgb(176,207,222));desc.setTextSize(16);layout.addView(desc);
   high=new CheckBox(this);high.setText("Medir 6 y 8 hilos solo con térmica NORMAL, batería ≥35 %, RAM y CPU aptas");high.setTextColor(Color.WHITE);high.setChecked(false);layout.addView(high);
@@ -206,7 +206,7 @@ public final class DiagnosticActivity extends Activity {
  private void chooseExport(){
   if(receipt==null)return;pendingExport=receipt;
   Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);
-  i.putExtra(Intent.EXTRA_TITLE,"Optimus-LAB-0.2.5-synthetic.json");i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+  i.putExtra(Intent.EXTRA_TITLE,"Optimus-LAB-0.2.6-synthetic.json");i.putExtra(Intent.EXTRA_LOCAL_ONLY,true);
   try{startActivityForResult(i,EXPORT);}catch(Exception e){pendingExport=null;status.setText("No se pudo abrir selector de guardado");}
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
