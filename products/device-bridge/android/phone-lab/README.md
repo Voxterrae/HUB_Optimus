@@ -1,3 +1,20 @@
+# Optimus Phone LAB 0.2.7 — proposed isolated split-thread experiment
+
+**Review candidate; one separately supervised physical run, not a released or integrated runtime.** The 0.2.7-lab Android application retains package `org.voxterrae.optimus.phone.lab2`, increments versionCode to 9, and compares batch/prefill × generation pairs (4/4 baseline; explicit 6/4 and 6/6 high-profile opt-in; separately selected 8/4 and 8/8). It runs three deterministic rotated blocks with the same fixed synthetic inputs and exact allowlisted model. All quality checks must pass before benchmarking. Both dimensions count against resource guards, using max(batch,generation); high profiles require thermal NONE, battery 35–100%, at least 5 GiB available RAM and sufficient available/online CPU. Strong biometric authorization, fail-closed guards, cancellation, 3-second pauses, 480-second total budget and native deadline bounded by 120 seconds and remaining time are retained. The native frame is unchanged and manual Commander stays at 1/1.
+
+A separate supervised development-signed 0.2.7 handset session recorded **23/23 PASS, 0 FAIL, 0 SKIPPED** (18 EOG inference trials). All selected profiles have three repeats, not sustained testing; 8/8 had the lowest total median (5.173 s) and 8/4 the lowest prefill median (3.895 s) in this session. See [EVIDENCE.md](EVIDENCE.md) and [BUILD-RECEIPT-0.2.7.md](BUILD-RECEIPT-0.2.7.md), the historical pre-sign build record, for scope, hashes and limits. Validate the original checksum-only receipt:
+
+```sh
+python3 tests/verify_synthetic_receipt_v4.py fixtures/xiaomi-synthetic-v4-0.2.7.json
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
+
+The strict v4 verifier accepts only the version 0.2.7-lab / code 9 and its fixed schedule, independently checks all duplicate keys, counts, states, types, rates and medians, and verifies the checksum; it does not authenticate the device or a signature. The original v2/v3 verifiers and their fixtures, including both 0.2.6 sessions, remain byte-identical. Build requirements and model identities below remain applicable. The current build script produces an unsigned 0.2.7 candidate only. No new permission, network, GPU/NPU, remote command execution, production or founder-key claims. Publication and integration require separately scoped founder review.
+
+---
+
+The following 0.2.6 README is preserved for historical context; its proposed version and benchmark-selection descriptions do not describe the 0.2.7 experiment.
+
 # Optimus Phone LAB 0.2.6 — proposed versioned isolated Android benchmark experiment
 
 **Review candidate, not an integrated runtime or production device-management service.** The Device Bridge documentation and [issue #1933](https://github.com/Voxterrae/HUB_Optimus/issues/1933) provide historical context; [PR #2268](https://github.com/Voxterrae/HUB_Optimus/pull/2268) integrated the isolated 0.2.4 LAB. [PR #2270](https://github.com/Voxterrae/HUB_Optimus/pull/2270) integrated the 0.2.5 source and the corrected standard-profile selection contract. This separate 0.2.6 proposal is a versioned build and physical evidence of that already-integrated correction, plus the minimal version metadata and strict v3 verifier compatibility needed to reproduce it. A separately scoped owner-approved issue and protected review are required for publication or integration; no new benchmark capability is proposed. No existing contracts, CI, platform policy, Kernel or founder-authority rules change. Native mobile execution remains outside the runtime guarantee.
