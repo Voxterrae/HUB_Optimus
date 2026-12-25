@@ -77,6 +77,24 @@ jobs:
             exit 1
           fi
 
+          # actions/checkout uses the exact HTTPS URL without the .git suffix.
+          checkout_url='https://github.com/Voxterrae/HUB_Optimus'
+          origin_url="$(git config --get-all remote.origin.url)"
+          fetch_url="$(git remote get-url --all origin)"
+          push_url="$(git remote get-url --push --all origin)"
+          if [[ "$origin_url" != "$fetch_url" || "$origin_url" != "$push_url" ]] ||
+             [[ "$origin_url" != "$checkout_url" && "$origin_url" != "$checkout_url.git" ]]; then
+            echo "::error::Unexpected checkout origin."
+            exit 1
+          fi
+          if [[ "$origin_url" == "$checkout_url" ]]; then
+            if git config --get-all remote.origin.pushurl > /dev/null; then
+              echo "::error::Unexpected explicit push URL on checkout origin."
+              exit 1
+            fi
+            git remote set-url origin "$checkout_url.git"
+          fi
+
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -140,6 +158,24 @@ jobs:
              [ -n "$(git ls-files --others --exclude-standard)" ]; then
             echo "::error::Trusted checkout is not clean."
             exit 1
+          fi
+
+          # actions/checkout uses the exact HTTPS URL without the .git suffix.
+          checkout_url='https://github.com/Voxterrae/HUB_Optimus'
+          origin_url="$(git config --get-all remote.origin.url)"
+          fetch_url="$(git remote get-url --all origin)"
+          push_url="$(git remote get-url --push --all origin)"
+          if [[ "$origin_url" != "$fetch_url" || "$origin_url" != "$push_url" ]] ||
+             [[ "$origin_url" != "$checkout_url" && "$origin_url" != "$checkout_url.git" ]]; then
+            echo "::error::Unexpected checkout origin."
+            exit 1
+          fi
+          if [[ "$origin_url" == "$checkout_url" ]]; then
+            if git config --get-all remote.origin.pushurl > /dev/null; then
+              echo "::error::Unexpected explicit push URL on checkout origin."
+              exit 1
+            fi
+            git remote set-url origin "$checkout_url.git"
           fi
 
       - name: Setup Python
