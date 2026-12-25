@@ -149,13 +149,17 @@
         "he": {
           "default": "missing",
           "overrides": {
-            "00_start_here.md": "review-needed"
+            "00_start_here.md": "review-needed",
+            "02_how_to_read_this_repo.md": "draft-machine",
+            "03_try_a_scenario.md": "draft-machine"
           }
         },
         "zh-Hans": {
           "default": "missing",
           "overrides": {
-            "00_start_here.md": "stub"
+            "00_start_here.md": "stub",
+            "02_how_to_read_this_repo.md": "draft-machine",
+            "03_try_a_scenario.md": "draft-machine"
           }
         }
       }
