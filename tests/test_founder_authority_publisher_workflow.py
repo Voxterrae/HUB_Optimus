@@ -65,7 +65,7 @@ def test_app_publisher_is_separate_fail_closed_pinned_and_least_privilege() -> N
 
     assert (
         "actions/create-github-app-token@"
-        "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0"
+        "acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0"
     ) in text
     assert "client-id: ${{ vars.FOUNDER_AUTHORITY_APP_CLIENT_ID }}" in text
     assert "private-key: ${{ secrets.FOUNDER_AUTHORITY_APP_PRIVATE_KEY }}" in text

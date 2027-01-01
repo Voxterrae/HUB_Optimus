@@ -11,8 +11,8 @@ WORKFLOW_DIR = REPO_ROOT / ".github" / "workflows"
 
 EXPECTED_ACTION_PINS = {
     "actions/create-github-app-token": (
-        "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
-        "v3.4.0",
+        "acaece7d8da19e4b5d04e168913c70a76932682e",
+        "v3.5.0",
     ),
     "actions/checkout": (
         "3d3c42e5aac5ba805825da76410c181273ba90b1",
