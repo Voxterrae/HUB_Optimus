@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Neural Fabric — capa transversal de contexto, correlación y evidencia explicable para HUB Optimus.">
+  <title>Neural Fabric — HUB Optimus</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+  <header class="topbar">
+    <a class="brand" href="#overview">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <span><strong>NEURAL</strong><small>FABRIC / HUB OPTIMUS</small></span>
+    </a>
+    <nav aria-label="Navegación principal">
+      <a href="#architecture">Arquitectura</a>
+      <a href="#explorer">Evidence Explorer</a>
+      <a href="#lab">Intelligence Lab</a>
+    </nav>
+    <span class="environment"><i></i> LAB LOCAL · DATOS SINTÉTICOS</span>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="overview">
+      <div class="hero-copy">
+        <p class="eyebrow">CONTEXT & INTELLIGENCE PLANE</p>
+        <h1>Conectar señales.<br><em>Conservar el contexto.</em></h1>
+        <p class="hero-lead">Neural es una capa transversal de correlación y contexto. Reutiliza evidencia de los sistemas propietarios, conserva su procedencia y presenta análisis explicables. No sustituye sus funciones ni ejecuta acciones.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#lab">Explorar demo <span aria-hidden="true">↘</span></a>
+          <a class="button secondary" href="#architecture">Ver arquitectura</a>
+        </div>
+        <div class="hero-note"><span class="pulse"></span> Prototipo estático · sin backend · sin conexiones externas</div>
+      </div>
+      <div class="hero-visual" aria-label="Ilustración conceptual de fuentes conectadas a una capa de contexto">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="node node-hub"><b>H</b><small>HUB</small></div>
+        <div class="node node-relay"><b>R</b><small>RELEY</small></div>
+        <div class="node node-device"><b>D</b><small>DEVICE</small></div>
+        <div class="core-node"><span class="core-ring"></span><strong>N</strong><small>NEURAL<br>CONTEXT</small></div>
+        <div class="node node-output"><b>↗</b><small>INSIGHT</small></div>
+        <svg class="connections" viewBox="0 0 520 420" role="img" aria-label="Conexiones conceptuales entre productores, Neural y una salida de contexto">
+          <path d="M92 80 L250 210 L430 90 M92 330 L250 210 L430 330" />
+          <path d="M250 210 L430 210" class="bright"/>
+          <circle cx="250" cy="210" r="4"/><circle cx="92" cy="80" r="3"/><circle cx="430" cy="90" r="3"/>
+        </svg>
+      </div>
+    </section>
+
+    <section class="status-strip" aria-label="Estado del prototipo">
+      <div><span class="status-label">ESTADO</span><strong><i class="dot amber"></i> Diseño / prototipo local</strong></div>
+      <div><span class="status-label">FUENTES</span><strong>Fixtures sintéticos</strong></div>
+      <div><span class="status-label">PERMISOS</span><strong>Solo lectura conceptual</strong></div>
+      <div><span class="status-label">EJECUCIÓN</span><strong>Ninguna acción externa</strong></div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="section-heading">
+        <div><p class="eyebrow">01 / POSITIONING</p><h2>Un lugar propio.<br><em>Sin invadir los demás.</em></h2></div>
+        <p>Neural no es otro kernel, otro bus ni otro sistema de registro. Su responsabilidad es ensamblar contexto entre dominios sin apropiarse de los datos ni de las decisiones.</p>
+      </div>
+      <div class="architecture-grid">
+        <article class="arch-card source-card">
+          <span class="card-kicker">01 — PRODUCTORES</span><h3>Los sistemas conservan su propiedad</h3>
+          <ul class="source-list">
+            <li><span class="source-icon">H</span><span><b>HUB Optimus</b><small>Runtime y contratos propios</small></span><label>FUENTE</label></li>
+            <li><span class="source-icon">R</span><span><b>Reley</b><small>Eventos de su dominio, si hay contrato</small></span><label>POR VALIDAR</label></li>
+            <li><span class="source-icon">D</span><span><b>Device Bridge</b><small>Observaciones autorizadas</small></span><label>EXPERIMENTAL</label></li>
+            <li><span class="source-icon">O</span><span><b>Operator / Evidence</b><small>Referencias revisables</small></span><label>CONTRATOS</label></li>
+          </ul>
+        </article>
+        <article class="arch-card neural-card">
+          <span class="card-kicker">02 — NEURAL FABRIC</span><h3>Contexto y correlación</h3>
+          <div class="neural-stack">
+            <div><b>Source adapters</b><small>Lectura opt-in, identidad y contrato</small></div>
+            <div><b>Evidence references</b><small>IDs, hashes, versiones y procedencia</small></div>
+            <div><b>Context correlation</b><small>Relaciones explícitas y explicables</small></div>
+            <div><b>Derived read models</b><small>Observed · inferred · unknown · stale</small></div>
+            <div><b>Recommendation envelope</b><small>Salida no ejecutable para revisión humana</small></div>
+          </div>
+        </article>
+        <article class="arch-card output-card">
+          <span class="card-kicker">03 — CONSUMIDORES</span><h3>Información para decidir</h3>
+          <div class="output-item"><span>01</span><div><b>Context packs</b><small>Resumen trazable entre dominios</small></div></div>
+          <div class="output-item"><span>02</span><div><b>Evidence Explorer</b><small>Origen, relaciones y antigüedad</small></div></div>
+          <div class="output-item"><span>03</span><div><b>Insights revisables</b><small>Regla, evidencia e incertidumbre</small></div></div>
+          <div class="human-gate">◇ &nbsp; REVISIÓN HUMANA OBLIGATORIA</div>
+        </article>
+      </div>
+      <div class="boundary-note"><b>Regla de propiedad</b><span>Si una capacidad ya existe, Neural la consume por su interfaz autorizada. Si no existe o no está verificada, registra la dependencia: no crea una segunda implementación.</span></div>
+    </section>
+
+    <section class="section explorer-section" id="explorer">
+      <div class="section-heading">
+        <div><p class="eyebrow">02 / EVIDENCE EXPLORER</p><h2>La procedencia<br><em>siempre visible.</em></h2></div>
+        <p>Un índice de referencias permite explorar qué se observó, de dónde procede y cuándo se recibió. Los datos fuente siguen perteneciendo a sus sistemas.</p>
+      </div>
+      <div class="explorer-shell">
+        <div class="explorer-toolbar">
+          <div><span class="live-indicator"></span><b>Evidence index</b><small id="event-count">4 referencias</small></div>
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Buscar fuente, evento o estado…" aria-label="Buscar evidencia"></label>
+          <label class="filter-label">ESTADO
+            <select id="status-filter" aria-label="Filtrar por estado">
+              <option value="all">Todos</option><option value="observed">Observed</option><option value="inferred">Inferred</option><option value="unknown">Unknown</option><option value="stale">Stale</option>
+            </select>
+          </label>
+        </div>
+        <div class="evidence-layout">
+          <div class="evidence-table-wrap">
+            <table class="evidence-table">
+              <thead><tr><th>REFERENCIA</th><th>PRODUCTOR</th><th>ESTADO</th><th>EDAD</th><th></th></tr></thead>
+              <tbody id="evidence-rows"></tbody>
+            </table>
+            <p class="empty-state" id="empty-state" hidden>No hay referencias que coincidan con el filtro.</p>
+          </div>
+          <aside class="detail-panel" id="detail-panel" aria-live="polite">
+            <p class="eyebrow">REFERENCE DETAIL</p><span class="detail-id" id="detail-id">EVT-HUB-001</span>
+            <h3 id="detail-title">Runtime status snapshot</h3>
+            <p id="detail-description">Observación sintética de estado del runtime.</p>
+            <dl>
+              <div><dt>Productor</dt><dd id="detail-source">HUB Optimus</dd></div>
+              <div><dt>Clasificación</dt><dd id="detail-status">Observed</dd></div>
+              <div><dt>Versión de esquema</dt><dd id="detail-schema">fixture.v1</dd></div>
+              <div><dt>Timestamp</dt><dd id="detail-time">2026-12-17T09:00:00Z</dd></div>
+              <div><dt>Hash de referencia</dt><dd id="detail-hash">sha256:demo-001</dd></div>
+            </dl>
+            <p class="provenance"><b>PROCEDENCIA</b><span>Fixture local. No acredita un sistema real ni una conexión activa.</span></p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section lab-section" id="lab">
+      <div class="section-heading">
+        <div><p class="eyebrow">03 / INTELLIGENCE LAB</p><h2>Experimentar sin<br><em>afectar a producción.</em></h2></div>
+        <p>Emite eventos sintéticos, introduce duplicados o payloads inválidos y observa cómo Neural conserva la incertidumbre. Todo ocurre en memoria dentro de esta página.</p>
+      </div>
+      <div class="lab-grid">
+        <div class="lab-console">
+          <div class="console-head"><div><span class="live-indicator"></span><b>Local event simulator</b></div><span class="console-tag">NO NETWORK</span></div>
+          <div class="console-actions">
+            <button class="action-button" id="emit-event">＋ Emitir evento</button>
+            <button class="action-button" id="emit-duplicate">⧉ Emitir duplicado</button>
+            <button class="action-button" id="emit-invalid">⚠ Payload inválido</button>
+            <button class="action-button" id="emit-timeout">◷ Simular timeout</button>
+            <button class="action-button quiet" id="rebuild">↻ Reconstruir vista</button>
+            <button class="action-button quiet" id="reset-lab">Reset</button>
+          </div>
+          <div class="console-log" id="console-log" role="log" aria-live="polite" aria-relevant="additions">
+            <div class="log-line"><time>09:00:00</time><span class="log-ok">READY</span><p>Laboratorio iniciado con cuatro referencias sintéticas.</p></div>
+          </div>
+        </div>
+        <div class="insight-panel">
+          <p class="eyebrow">DERIVED CONTEXT</p><div class="insight-score"><strong id="signal-count">04</strong><span>referencias<br>en memoria</span></div>
+          <div class="metric-row"><span>Válidas</span><b id="valid-count">04</b></div>
+          <div class="metric-row"><span>Duplicados descartados</span><b id="duplicate-count">00</b></div>
+          <div class="metric-row"><span>Payloads rechazados</span><b id="invalid-count">00</b></div>
+          <div class="metric-row"><span>Estado desconocido</span><b id="unknown-count">00</b></div>
+          <div class="rule-output" id="rule-output"><span class="rule-mark">◇</span><div><b>Sin anomalías sintéticas</b><small>Las reglas solo evalúan los fixtures de esta sesión.</small></div></div>
+          <p class="insight-foot">Una ausencia de respuesta no equivale a un dispositivo apagado. El timeout genera <b>unknown</b>, nunca una afirmación de offline.</p>
+        </div>
+      </div>
+      <div class="event-stream">
+        <div class="stream-heading"><b>Session event stream</b><span id="stream-total">4 EVENTS</span></div>
+        <div id="stream-list" class="stream-list"></div>
+      </div>
+    </section>
+
+    <section class="section principles">
+      <div class="section-heading">
+        <div><p class="eyebrow">04 / GUARANTEES</p><h2>Lo que Neural<br><em>no hará.</em></h2></div>
+        <p>Los límites forman parte del diseño, no son una nota al pie. El prototipo los aplica también en su comportamiento.</p>
+      </div>
+      <div class="principle-grid">
+        <article><span>01</span><h3>No command plane</h3><p>No controla equipos, no cambia estados y no ejecuta recomendaciones.</p></article>
+        <article><span>02</span><h3>No source ownership</h3><p>No reemplaza HUB, Reley, Notify, Operator ni sus almacenes.</p></article>
+        <article><span>03</span><h3>No hidden certainty</h3><p>Distingue observación, inferencia, desconocimiento y datos caducados.</p></article>
+        <article><span>04</span><h3>No silent integration</h3><p>Cada adaptador exige contrato, identidad, permiso y responsable.</p></article>
+      </div>
+    </section>
+
+    <section class="roadmap">
+      <div><p class="eyebrow">NEXT MILESTONES</p><h2>Construcción por evidencia.</h2><p>La demo no declara cerradas las puertas de arquitectura ni la reproducibilidad de NF-00.</p></div>
+      <ol>
+        <li class="done"><span>NF-01</span><b>Arquitectura y límites</b><small>Documentación base publicada</small></li>
+        <li class="active"><span>NF-01A</span><b>Resolución de solapamientos</b><small>Revisión de ownership pendiente</small></li>
+        <li><span>NF-02</span><b>Contrato de contexto</b><small>Después de aprobación de interfaces</small></li>
+        <li><span>NF-04/05</span><b>Core y evidencia reproducible</b><small>Laboratorio aislado; NF-00 sigue bloqueado</small></li>
+      </ol>
+    </section>
+  </main>
+
+  <footer>
+    <a class="brand footer-brand" href="#overview"><span class="brand-mark">N</span><span><strong>NEURAL</strong><small>FABRIC / HUB OPTIMUS</small></span></a>
+    <p>Prototipo conceptual y técnico · Datos sintéticos · Sin conexión a sistemas reales</p>
+    <a href="https://github.com/Voxterrae/HUB_Optimus/issues/2247">RFC Neural Fabric ↗</a>
+  </footer>
+</body>
+</html>
