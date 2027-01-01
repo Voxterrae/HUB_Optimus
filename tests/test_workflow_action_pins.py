@@ -27,8 +27,8 @@ EXPECTED_ACTION_PINS = {
         "v6.1.0",
     ),
     "actions/setup-node": (
-        "949feb2413d6458794dcd2491c4babbbce0c15c1",
-        "v7.1.0",
+        "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+        "v7.2.0",
     ),
     "aws-actions/configure-aws-credentials": (
         "45666896f5d8e0f10ae255413f3a4cdd03bdc8f5",
