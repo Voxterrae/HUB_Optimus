@@ -7,7 +7,7 @@ class SourceContract(unittest.TestCase):
   root=ET.parse(ROOT/'app/src/main/AndroidManifest.xml').getroot()
   self.assertEqual({'android.permission.USE_BIOMETRIC'}, {p.attrib[A+'name'] for p in root.findall('uses-permission')})
   app=root.find('application')
-  self.assertEqual('Optimus Phone LAB 0.2.6',app.attrib[A+'label'])
+  self.assertEqual('Optimus Phone LAB 0.2.7',app.attrib[A+'label'])
   for key in ['allowBackup','debuggable','usesCleartextTraffic']:self.assertEqual('false',app.attrib[A+key])
   self.assertEqual([],app.findall('service')+app.findall('receiver'))
   self.assertEqual(3,len(app.findall('activity')))
@@ -35,7 +35,7 @@ class SourceContract(unittest.TestCase):
    self.assertNotIn(token,src)
  def test_native_bounds(self):
   src=(ROOT/'native/bridge.cpp').read_text()
-  for token in ['mp.n_gpu_layers=0','cp.n_ctx=1024','cp.n_threads=threads','i<64','seconds(120)','progress_callback','abort_callback','cancelled_through','llama_model_load_from_file','llama_process','llama_sampler_sample','llama_chat_apply_template','allowed_threads','metrics_frame']:
+  for token in ['mp.n_gpu_layers=0','cp.n_ctx=1024','cp.n_threads=genThreads','cp.n_threads_batch=batchThreads','i<64','seconds(120)','progress_callback','abort_callback','cancelled_through','llama_model_load_from_file','llama_process','llama_sampler_sample','llama_chat_apply_template','allowed_threads','metrics_frame']:
    self.assertIn(token,src)
   for token in ['system(','popen(','execve(','socket(','connect(',' /no_think']:
    self.assertNotIn(token,src)
@@ -57,20 +57,20 @@ class SourceContract(unittest.TestCase):
   for token in ['WeakReference','foreground.get()!=who','60000','armedUntil=0','receiptUntil=0','consentedReceipt=null','target.runOnUiThread']:self.assertIn(token,gate)
  def test_diagnostic_scope(self):
   src=(J/'DiagnosticActivity.java').read_text()
-  for token in ['BIOMETRIC_STRONG','AUTHENTICATION_RESULT_TYPE_BIOMETRIC','startTests(highMeasure)','CommanderActivity.BUSY.compareAndSet','CommanderActivity.verifyModelFile','CommanderActivity.ramOk','THERMAL_STATUS_MODERATE','nativeCancel(id)','FLAG_SECURE','ACTION_CREATE_DOCUMENT','pendingExport=receipt','SyntheticLab.QUESTIONS','SyntheticLab.receipt','prior?runTrial','BASELINE_OR_PREVIOUS_FAIL','LabUsbGate.arm','LabUsbGate.grantReceipt','LabUsbGate.leave']:self.assertIn(token,src)
+  for token in ['BIOMETRIC_STRONG','AUTHENTICATION_RESULT_TYPE_BIOMETRIC','startTests(highMeasure,eightBatch,eightBoth)','CommanderActivity.BUSY.compareAndSet','CommanderActivity.verifyModelFile','CommanderActivity.ramOk','THERMAL_STATUS_MODERATE','nativeCancel(id)','FLAG_SECURE','ACTION_CREATE_DOCUMENT','pendingExport=receipt','SyntheticLab.QUESTIONS','SyntheticLab.receipt','prior?runTrial','BASELINE_OR_PREVIOUS_FAIL','LabUsbGate.arm','LabUsbGate.grantReceipt','LabUsbGate.leave']:self.assertIn(token,src)
   for token in ['ProcessBuilder','Runtime.getRuntime','takePersistableUriPermission','setResult(','sendBroadcast(','java.net.','DEVICE_CREDENTIAL']:self.assertNotIn(token,src.replace('Runtime.getRuntime().availableProcessors()',''))
   fixture=(J/'SyntheticLab.java').read_text()
   for token in ['json_false','json_zero','json_unavailable','json_invalid_rejected','json_duplicate_rejected','qwen_integer_42_1t','qwen_spanish_word_1t','qwen_instruction_1t','qwen_parte_','profile_medians','thermal_peak_observed','payload_sha256','checksum_only_not_signed','verde.','prueba local.']:self.assertIn(token,fixture)
   self.assertNotIn('output_text',fixture);self.assertNotIn('device_serial',fixture)
  def test_standard_profiles_selected_by_default(self):
   src=(J/'DiagnosticActivity.java').read_text()
-  self.assertIn('boolean selected=n<=4||highMeasure;',src)
+  self.assertIn('boolean selected=BenchmarkPolicy.selected(p[0],p[1],highMeasure,eightBatch,eightBoth);',src)
   self.assertIn('final boolean highMeasure=high.isChecked()',src)
   self.assertIn('high.setChecked(false)',src)
   self.assertNotIn('speed.isChecked()',src)
   self.assertNotIn('high.setEnabled(false)',src)
-  self.assertIn('startTests(highMeasure)',src)
-  self.assertIn('Perfiles 1/2/4 CPU condicionados a seguridad.',src)
+  self.assertIn('startTests(highMeasure,eightBatch,eightBoth)',src)
+  self.assertIn('Perfil 4/4 CPU condicionado a seguridad.',src)
  def test_benchmark_gate(self):
   src=(J/'DiagnosticActivity.java').read_text();p=(J/'BenchmarkPolicy.java').read_text()
   for token in ['highMeasure','BatteryManager.BATTERY_PROPERTY_CAPACITY','availableProcessors()','peakThermal','watch.postDelayed(this,500)','BenchmarkPolicy.MAX_BATCH_MS','BenchmarkPolicy.PAUSE_MS','BenchmarkPolicy.allowed','THERMAL_STATUS_NONE','nativeCancel(id)','if(selected)prior=SyntheticLab.PASS.equals(t.state)']:

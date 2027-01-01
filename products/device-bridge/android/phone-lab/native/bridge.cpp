@@ -3,6 +3,7 @@
 #include "llama.h"
 #include "profile_frame.hpp"
 #include <jni.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <mutex>
@@ -36,12 +37,12 @@ void fill(llama_batch_ext *batch,const llama_token *tokens,int32_t count,llama_p
  }
  if(!llama_batch_ext_set_output_logits(batch,count-1,true))throw std::runtime_error("Logits no disponibles");
 }
-std::string infer(const std::string&path,const std::string&prompt,Job&job,int kind,int threads){
+std::string infer(const std::string&path,const std::string&prompt,Job&job,int kind,int batchThreads,int genThreads){
  std::unique_lock<std::mutex> busy(engine,std::try_to_lock);
  if(!busy.owns_lock())throw std::runtime_error("Motor ocupado");
  guard(job);
  const long online=sysconf(_SC_NPROCESSORS_ONLN);
- if((kind!=0&&kind!=1)||!allowed_threads(threads)||online<threads)throw std::runtime_error("Perfil no permitido");
+ if((kind!=0&&kind!=1)||!allowed_threads(batchThreads)||!allowed_threads(genThreads)||online<std::max(batchThreads,genThreads))throw std::runtime_error("Perfil no permitido");
  auto started=Clock::now();
  std::call_once(init_once,[]{llama_log_set([](ggml_log_level,const char*,void*){},nullptr);llama_backend_init();});
  auto mp=llama_model_default_params();
@@ -70,10 +71,11 @@ std::string infer(const std::string&path,const std::string&prompt,Job&job,int ki
  count=llama_tokenize(vocab,final_prompt.data(),static_cast<int32_t>(final_prompt.size()),tokens.data(),static_cast<int32_t>(tokens.size()),true,true);
  if(count<=0||count>512)throw std::runtime_error("Tokenización fallida");
  auto cp=llama_context_default_params();
- cp.n_ctx=1024;cp.n_batch=512;cp.n_ubatch=64;cp.n_threads=threads;cp.n_threads_batch=threads;
+ cp.n_ctx=1024;cp.n_batch=512;cp.n_ubatch=64;cp.n_threads=genThreads;cp.n_threads_batch=batchThreads;
  cp.offload_kqv=false;cp.op_offload=false;cp.abort_callback=aborted;cp.abort_callback_data=&job;
  std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model.get(),cp),llama_free);
  guard(job);if(!ctx)throw std::runtime_error("Contexto no disponible");
+ if(llama_n_threads(ctx.get())!=genThreads||llama_n_threads_batch(ctx.get())!=batchThreads)throw std::runtime_error("Hilos no coinciden");
  std::unique_ptr<llama_batch_ext,decltype(&llama_batch_ext_free)> batch(llama_batch_ext_init(ctx.get()),llama_batch_ext_free);
  auto sp=llama_sampler_chain_default_params();
  std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(sp),llama_sampler_free);
@@ -107,9 +109,8 @@ void fail(JNIEnv*env,const char*message){
  if(cls)env->ThrowNew(cls,message);
 }
 }
-extern "C" JNIEXPORT jbyteArray JNICALL
-Java_org_voxterrae_optimus_phone_lab_CommanderActivity_nativeRun(JNIEnv*env,jclass,jlong id,jstring path,jbyteArray input,jint kind,jint threads){
- if(id<=0||!path||!input||(kind!=0&&kind!=1)||!allowed_threads(threads)){fail(env,"Entrada inválida");return nullptr;}
+static jbyteArray invoke(JNIEnv*env,jlong id,jstring path,jbyteArray input,jint kind,jint batchThreads,jint genThreads,jlong remainingMs){
+ if(id<=0||!path||!input||remainingMs<=0||(kind!=0&&kind!=1)||!allowed_threads(batchThreads)||!allowed_threads(genThreads)){fail(env,"Entrada inválida");return nullptr;}
  int n=env->GetArrayLength(input);
  if(n<1||n>2048){fail(env,"Pregunta fuera de límite");return nullptr;}
  const char*p=env->GetStringUTFChars(path,nullptr);
@@ -118,14 +119,25 @@ Java_org_voxterrae_optimus_phone_lab_CommanderActivity_nativeRun(JNIEnv*env,jcla
  std::string prompt(static_cast<size_t>(n),'\0');
  env->GetByteArrayRegion(input,0,n,reinterpret_cast<jbyte*>(prompt.data()));
  if(env->ExceptionCheck())return nullptr;
- Job job{static_cast<int64_t>(id),Clock::now()+std::chrono::seconds(120)};
+ Job job{static_cast<int64_t>(id),Clock::now()+std::min(std::chrono::milliseconds(remainingMs),std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::seconds(120)))};
  try{
-  std::string out=infer(modelpath,prompt,job,kind,threads);
+  std::string out=infer(modelpath,prompt,job,kind,batchThreads,genThreads);
   auto bytes=env->NewByteArray(static_cast<jsize>(out.size()));
   if(bytes && !out.empty()) env->SetByteArrayRegion(bytes,0,static_cast<jsize>(out.size()),reinterpret_cast<const jbyte*>(out.data()));
   return bytes;
  }catch(const std::exception&){fail(env,"Inferencia no completada: cancelada, temperatura, tiempo, memoria o formato");return nullptr;}
  catch(...){fail(env,"Motor nativo no completado");return nullptr;}
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_voxterrae_optimus_phone_lab_CommanderActivity_nativeRun(JNIEnv*env,jclass,jlong id,jstring path,jbyteArray input,jint kind,jint threads){
+ return invoke(env,id,path,input,kind,threads,threads,120000);
+}
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_voxterrae_optimus_phone_lab_CommanderActivity_nativeBenchmarkRun(JNIEnv*env,jclass,jlong id,jstring path,jbyteArray input,jint batchThreads,jint genThreads,jboolean highOptIn,jlong remainingMs){
+ if(!allowed_split(batchThreads,genThreads)||(std::max(batchThreads,genThreads)>4&&highOptIn!=JNI_TRUE)){
+  fail(env,"Perfil LAB no autorizado");return nullptr;
+ }
+ return invoke(env,id,path,input,0,batchThreads,genThreads,remainingMs);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_voxterrae_optimus_phone_lab_CommanderActivity_nativeCancel(JNIEnv*,jclass,jlong id){
