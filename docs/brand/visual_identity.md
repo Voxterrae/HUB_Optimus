@@ -49,6 +49,8 @@ assets/brand/hero/hub-optimus-hero-costabrava.jpg
 assets/brand/hero/hub-optimus-hero-costabrava.png
 assets/brand/logo/hub-optimus-logo-lockup.jpg
 assets/brand/logo/hub-optimus-logo-lockup.png
+assets/brand/signature/control-tower-ct01-fullhd.png
+assets/brand/signature/control-tower-ct01-github.png
 assets/brand/source/brand-tokens.json
 assets/brand/source/selection-notes.md
 ```

@@ -18,6 +18,12 @@ These assets support recognition, orientation, and README presentation. They do 
 - `logo/hub-optimus-logo-lockup.jpg`
 - `logo/hub-optimus-logo-lockup.png`
 
+### Control Tower CT-01
+
+- `signature/control-tower-ct01-fullhd.png` — Full HD master
+- `signature/control-tower-ct01-github.png` — compact GitHub contribution signature
+- [Signature usage and scope](signature/README.md)
+
 ### Source
 
 - `source/brand-tokens.json`
