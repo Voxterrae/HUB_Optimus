@@ -249,3 +249,50 @@ For the RFC PR:
 The strongest protection for HUB_Optimus is not secrecy or confrontation.
 
 The strongest protection is a system that can prove, from versioned evidence, what it is, what it does, what it does not do, and which boundaries it refuses to cross.
+
+## Addendum 2026-12-26: SI Governance and Human Authority (Draft)
+
+This Spanish-language review note is proposed for review under the existing RFC. It does not amend the status, authority, prohibitions, or implementation boundary of RFC 0001.
+
+**Estado propuesto:** borrador para revisión (no ratificado ni publicado).
+**Fecha de contraste:** 26 de diciembre de 2026, Europe/Madrid.
+**Base comprobada:** [main 637c6c8bdb7925a68bbd469b695e33ff29cc5415](https://github.com/Voxterrae/HUB_Optimus/commit/637c6c8bdb7925a68bbd469b695e33ff29cc5415).
+
+### Tesis
+A new label is not a new capability, and a stronger capability is not greater authority.
+
+Un nombre no acredita una capacidad. Una demostración no acredita generalización. Una capacidad no confiere autoridad. Una alerta no equivale a incidente ni un parche de laboratorio equivale a una remediación desplegada.
+
+### Seis capas separadas
+1. **Realidad / claim:** la EO 14434 del 29-09-2026 instruye a organismos del ejecutivo federal de EE. UU. a emplear la terminología SI, dentro de los límites legales. Su definición remite al concepto de AI del 15 USC §9401(3).
+2. **Evidencia:** texto de la orden, explicación de la FDA y NSPM-19. El cambio nominal no modifica por sí mismo la definición técnica de capacidad ni introduce nuevas exigencias para regulados FDA. NSPM-19 sí recoge iniciativas operativas de defensa y cooperación autorizadas.
+3. **Inferencia:** es razonable esperar que cambien las etiquetas institucionales y los requisitos de documentación, no inferir por ello la existencia de sistemas con capacidades generales superhumanas.
+4. **Incertidumbre:** la orden prevé propuesta de definición legislativa; no se ha verificado aquí una nueva definición aprobada. No se dispone de benchmark general independiente que permita afirmar que una tecnología nominada SI cumpla un umbral de superinteligencia.
+5. **Narrativa:** ninguna etiqueta política, comercial o técnica sustituye la trazabilidad; tampoco demuestra que un tercero adopte o copie HUB_Optimus. Se evita una posición partidista y no se reivindican logros ajenos.
+6. **Señal operativa:** registrar nomenclatura institucional separadamente del modelo, versión, evaluación y alcance. Exigir autorización explícita y verificable para efectos externos; conservar resultados negativos y límites. En ciberdefensa, inventariar solo activos propios/autorizados, reproducir hallazgos en laboratorio, revisar y validar el cambio antes de afirmar remediación.
+
+### Trazabilidad propia: lo que ya existía
+- [RFC 0001 #1627](https://github.com/Voxterrae/HUB_Optimus/issues/1627), [texto](https://github.com/Voxterrae/HUB_Optimus/blob/637c6c8bdb7925a68bbd469b695e33ff29cc5415/docs/rfc/constitutional_governance_ai_regulatory_boundary.md) y [registro de ciclo de vida](https://github.com/Voxterrae/HUB_Optimus/blob/637c6c8bdb7925a68bbd469b695e33ff29cc5415/docs/rfc/registry.v1.json): incorporación documental no equivale a ratificación; estado Draft.
+- [Governance Intelligence #1694](https://github.com/Voxterrae/HUB_Optimus/issues/1694), [PR #1695](https://github.com/Voxterrae/HUB_Optimus/pull/1695): instrumento canónico ratificado el 17/07/2026.
+- [Análisis de la orden en #1939, 30/09/2026](https://github.com/Voxterrae/HUB_Optimus/issues/1939#issuecomment-5919248783): separamos las capas un día después de la orden. No afirmar que anticipamos la orden, sino que documentamos su interpretación tempranamente.
+- [PR #1941](https://github.com/Voxterrae/HUB_Optimus/pull/1941), commit firmado b2619f148db600da5373dac70702a28ce5af75cf: registro de revisión integrado; [plantilla existente](https://github.com/Voxterrae/HUB_Optimus/blob/637c6c8bdb7925a68bbd469b695e33ff29cc5415/templates/governance/AI_GOVERNANCE_REVIEW_v0.1.md).
+- [#1751](https://github.com/Voxterrae/HUB_Optimus/issues/1751) sigue abierto como propuesta sobre vocabulario y autoridad. No es autorización de un nuevo órgano.
+- [Contrato runtime](https://github.com/Voxterrae/HUB_Optimus/blob/637c6c8bdb7925a68bbd469b695e33ff29cc5415/docs/architecture/runtime_contract.md): la reproducción determinista no acredita verdad en el mundo real.
+- [Registro de capacidades y pilotos](https://github.com/Voxterrae/HUB_Optimus/blob/637c6c8bdb7925a68bbd469b695e33ff29cc5415/docs/project/CAPABILITIES_AND_PILOTS.md): 39 capacidades/soportes y 17 componentes registrados, no 39 productos listos para producción; no reejecutamos esas pruebas para este addendum.
+
+### Propuesta acotada
+Añadir exclusivamente documentación al RFC 0001 con esta separación y una tabla de evidencia por afirmación:
+modelo/versión, entorno, benchmark y comparación, denominador y fallos, resultados reproducibles y límites, permiso y autoridad, estado de validación y reversibilidad. No incluir cambios al kernel, charter, runtime, CI, despliegues, permisos ni estados de ratificación. Cualquier implementación requiere mandato posterior, PR firmada, controles y decisión humana de integración.
+
+### Criterios de aceptación
+- Fuentes primarias y fechas comprobables; cada afirmación distingue evidencia de inferencia.
+- El registro preserva atribución y derechos de terceros. No afirma capacidad SI propia, uso gubernamental de HUB ni certificación regulatoria.
+- Cyber Defense Tower no confunde alerta con ataque confirmado ni resultado sintético con prueba operativa.
+- Ninguna capacidad técnica otorga autoridad adicional.
+- Permanece **Draft**, sin publicación ni ratificación automática.
+
+### Fuentes primarias externas
+- [EO 14434, orden ejecutiva 29/09/2026](https://www.whitehouse.gov/presidential-actions/2026/09/inaugurating-the-era-of-super-intelligence/).
+- [15 USC §9401](https://uscode.house.gov/us/usc/119-134/t15/s9401/).
+- [FDA, uso de SI 16/11/2026](https://www.fda.gov/science-research/fda-and-super-intelligence/fdas-use-super-intelligence-and-si-under-executive-order-14434).
+- [NSPM-19, 11/12/2026](https://www.whitehouse.gov/presidential-actions/2026/12/national-security-presidential-memorandum-nspm-19/).
