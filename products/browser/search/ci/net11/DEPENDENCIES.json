@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "review_date": "2026-12-02",
+  "source_commit": "ffd00c080a0f2c6484ebcf481a96b56fdc9554ab",
+  "profile": "net11",
+  "sdk_version": "11.0.100",
+  "runtime_version": "11.0.0",
+  "metadata_url": "https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json",
+  "metadata_sha256": "5c40c300da0264784179b299169e8c15cb02f8a1e0363dede2a4f5046de1fcc0",
+  "official_files": [
+    {
+      "component": "runtime",
+      "version": "11.0.0",
+      "name": "dotnet-apphost-pack-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/11.0.0/dotnet-apphost-pack-11.0.0-win-x64.zip",
+      "hash": "65bc14e729276f207b160efdb319792e015ccf672a821be1c5a61c55110b5006cb8493e8a4eb0ce9a46496f19f20f55e8bfc8106c47b1be227b3c35801741d01"
+    },
+    {
+      "component": "runtime",
+      "version": "11.0.0",
+      "name": "dotnet-runtime-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/11.0.0/dotnet-runtime-11.0.0-win-x64.zip",
+      "hash": "48d200527a30d2b21e361d1e91c9b71df736e7da76383d7f7b4e4102a1bc78d1e4690c6540f308598ed036ca30e92de90ac80628f4ca498c55e826d86b1fe313"
+    },
+    {
+      "component": "sdk",
+      "version": "11.0.100",
+      "name": "dotnet-sdk-linux-x64.tar.gz",
+      "rid": "linux-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-linux-x64.tar.gz",
+      "hash": "1bec9cca2ec689b1e80245b84f2b53c9441d1aa6daccf2ceb27490768bffa95954fa585bd275def31069d874d543d9ba9e6591fe9ade2dbd9f34ec5c0fd0050c"
+    },
+    {
+      "component": "sdk",
+      "version": "11.0.100",
+      "name": "dotnet-sdk-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-x64.zip",
+      "hash": "5cdd9122c84873f090038548ebe8a4786e5c50a6b1b9792ca2c6dab82fd74a0d7f1d6cdf59e7dcd25e4903dd44f37af5d7ed73ecd3bca4d0cce948b5572452c3"
+    },
+    {
+      "component": "windowsdesktop",
+      "version": "11.0.0",
+      "name": "windowsdesktop-runtime-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x64.zip",
+      "hash": "84506b211368c4fdc180551d1265961ff0e74d6ecbe1af2475f831c1f4fb9a04a3914f5d8e91d966ebafac4fe7bfd45b22a1e80e7fb7fbe1becc374a14734016"
+    },
+    {
+      "component": "aspnetcore-runtime",
+      "version": "11.0.0",
+      "name": "aspnetcore-runtime-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/11.0.0/aspnetcore-runtime-11.0.0-win-x64.zip",
+      "hash": "de96763d681ca72f0bec6747d896bfbe7ff9b7203cc5adb55b07847d1f88135ad2fa7e3353a5c6b67240545a991be23781d5280f4ea5545bd261c969e9d011b0"
+    },
+    {
+      "component": "aspnetcore-runtime",
+      "version": "11.0.0",
+      "name": "aspnetcore-targeting-pack-win-x64.zip",
+      "rid": "win-x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/aspnetcore/Runtime/11.0.0/aspnetcore-targeting-pack-11.0.0-win-x64.zip",
+      "hash": "2a7e7bd1b3f39085fcda9812bce4610d1c6fbe8eae905b59222289e2e64456cb861c151a10639c84649e7d9a7007a477f8e5d42509202f09add57bff6df9b5cd"
+    }
+  ],
+  "docker": {
+    "sdk": {
+      "url": "https://mcr.microsoft.com/v2/dotnet/sdk/manifests/11.0.100-resolute",
+      "tag": "11.0.100-resolute",
+      "manifest_list_digest": "sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112",
+      "header_matches_bytes": true,
+      "amd64_manifest_digest": "sha256:ea6d09bb67f2edf18b69a5e94c74f510ef8bf32ffd51cc43898945c7ef622a9c",
+      "amd64_config_digest": "sha256:704b9fa1b596bfba1b608fd679fa51a2502fb3746bac9fde68972c1f2404cdf7",
+      "environment": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "APP_UID=1654",
+        "ASPNETCORE_HTTP_PORTS=8080",
+        "DOTNET_RUNNING_IN_CONTAINER=true",
+        "DOTNET_VERSION=11.0.0",
+        "ASPNET_VERSION=11.0.0",
+        "DOTNET_GENERATE_ASPNET_CERTIFICATE=false",
+        "DOTNET_NOLOGO=true",
+        "DOTNET_SDK_VERSION=11.0.100",
+        "DOTNET_USE_POLLING_FILE_WATCHER=true",
+        "VSTEST_ARTIFACTS_BASE_DIRECTORY=/tmp",
+        "NUGET_XMLDOC_MODE=skip",
+        "POWERSHELL_DISTRIBUTION_CHANNEL=PSDocker-DotnetSDK-Ubuntu-26.04"
+      ],
+      "os": "linux",
+      "architecture": "amd64",
+      "config_url": "https://mcr.microsoft.com/v2/dotnet/sdk/blobs/sha256:704b9fa1b596bfba1b608fd679fa51a2502fb3746bac9fde68972c1f2404cdf7",
+      "layers_downloaded": false
+    },
+    "aspnet": {
+      "url": "https://mcr.microsoft.com/v2/dotnet/aspnet/manifests/11.0.0-resolute",
+      "tag": "11.0.0-resolute",
+      "manifest_list_digest": "sha256:529e320c926237e4e65460db697c580d8f83c0c573bb340e6846a7e8d46cb8bf",
+      "header_matches_bytes": true,
+      "amd64_manifest_digest": "sha256:3723d866fb35d0169bb7725184bd20cffe7dc90f0a20c24669db0086b53fbabc",
+      "amd64_config_digest": "sha256:2bb7069b5a025d2c09839a1724ebd74af842b87ab42c93ffde41d24d72335bdd",
+      "environment": [
+        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "APP_UID=1654",
+        "ASPNETCORE_HTTP_PORTS=8080",
+        "DOTNET_RUNNING_IN_CONTAINER=true",
+        "DOTNET_VERSION=11.0.0",
+        "ASPNET_VERSION=11.0.0"
+      ],
+      "os": "linux",
+      "architecture": "amd64",
+      "config_url": "https://mcr.microsoft.com/v2/dotnet/aspnet/blobs/sha256:2bb7069b5a025d2c09839a1724ebd74af842b87ab42c93ffde41d24d72335bdd",
+      "layers_downloaded": false
+    }
+  },
+  "windows_acceptance": "UNRUN",
+  "container_execution": "UNRUN",
+  "notes": [
+    "SDK archive bytes verified separately before extraction; Windows package hashes are in the packaging provenance.",
+    "MCR manifest/config digests were verified against downloaded JSON bytes. Image layers were not downloaded or executed.",
+    "resolute is Ubuntu26.04, a separate base-OS change from .NET10.",
+    "Existing Action commit pins and Microsoft.Web.WebView21.0.4314.35 remain unchanged."
+  ]
+}

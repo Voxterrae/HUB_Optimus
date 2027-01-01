@@ -1,0 +1,24 @@
+# Review-only .NET 11 alternative; the .NET 10 Dockerfile remains the default.
+# Build context: products/browser/search. Supply the two reviewed Linux amd64
+# digest references from ci/net11/DEPENDENCIES.json. No image is published here.
+# Missing image arguments intentionally fail before any build can run.
+ARG DOTNET_SDK_IMAGE
+ARG DOTNET_RUNTIME_IMAGE
+FROM ${DOTNET_SDK_IMAGE} AS build
+WORKDIR /source
+COPY ci/net11/global.json ./global.json
+COPY remote/src/Optimus.Search.Remote/Optimus.Search.Remote.csproj remote/src/Optimus.Search.Remote/
+COPY src/Optimus.Search/LocalSearchIndex.cs src/Optimus.Search/SearchModels.cs src/Optimus.Search/
+COPY catalog/public-pilot-v0.1.json catalog/public-pilot-v0.1.provenance.json catalog/
+COPY remote/src/Optimus.Search.Remote/*.cs remote/src/Optimus.Search.Remote/
+RUN test "$(dotnet --version)" = "11.0.100"
+# This component has no NuGet package dependency. Network access is not needed.
+RUN mkdir /empty-nuget && dotnet restore remote/src/Optimus.Search.Remote/Optimus.Search.Remote.csproj --source /empty-nuget --no-cache -m:1 -nodeReuse:false -p:OptimusUseNet11=true -p:NuGetAudit=false -p:RestoreIgnoreFailedSources=false -p:RestoreFallbackFolders= -p:RestoreAdditionalProjectSources=
+RUN dotnet publish remote/src/Optimus.Search.Remote/Optimus.Search.Remote.csproj --no-restore --configuration Release --output /out -p:OptimusUseNet11=true -p:UseAppHost=false
+
+FROM ${DOTNET_RUNTIME_IMAGE} AS runtime
+WORKDIR /app
+COPY --from=build /out/ ./
+USER 1654:1654
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Optimus.Search.Remote.dll"]
